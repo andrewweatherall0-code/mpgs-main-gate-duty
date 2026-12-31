@@ -1,0 +1,216 @@
+[
+  {
+    "path": "public/models/civilian_suv.glb",
+    "provider": "Tevy",
+    "source": "https://tevy.dev/models/suv",
+    "license": "CC0-1.0",
+    "notes": "Generic SUV; LOD1; Meshopt+KTX2; left-hand drive",
+    "bytes": 223020,
+    "sha256": "25b58b42925eb7b97cfdd6189b364573c6b951d35caed5ed925c7c02979ccbbc",
+    "required_extensions": [
+      "EXT_meshopt_compression",
+      "KHR_mesh_quantization",
+      "KHR_texture_basisu"
+    ],
+    "animations": []
+  },
+  {
+    "path": "public/models/equine_horsebox.glb",
+    "provider": "Mint",
+    "source": "https://mint.gg/free-3d-models/horse-trailer",
+    "license": "CC0-1.0",
+    "notes": "Generic static horse trailer, AI-generated",
+    "bytes": 2123512,
+    "sha256": "31691d8d5e1318e6443ef314b9da00d0bd79bc0d03747f3655737aec769c2083",
+    "required_extensions": [],
+    "animations": []
+  },
+  {
+    "path": "public/models/guard_camo_generic.glb",
+    "provider": "Mint",
+    "source": "https://mint.gg/free-3d-models/soldier-in-camouflage-uniform",
+    "license": "CC0-1.0",
+    "notes": "Generic static camo figure, AI-generated; not certified British uniform or rifle-equipped",
+    "bytes": 2129528,
+    "sha256": "7ee794c6ab154463376e3e6c8620d5dc129739251548f64be52f0613ba8b8c59",
+    "required_extensions": [],
+    "animations": []
+  },
+  {
+    "path": "public/models/guardhouse.glb",
+    "provider": "Mint",
+    "source": "https://mint.gg/free-3d-models/security-guard-house",
+    "license": "CC0-1.0",
+    "notes": "Generic static booth; AI-generated",
+    "bytes": 1441128,
+    "sha256": "edbdee29fbee0389fac66ef068894da74c972123f33869f350823f2e94b4eca5",
+    "required_extensions": [],
+    "animations": []
+  },
+  {
+    "path": "public/models/ravc_mwd_van.glb",
+    "provider": "Tevy",
+    "source": "https://tevy.dev/models/delivery-van",
+    "license": "CC0-1.0",
+    "notes": "Generic delivery van; Meshopt+KTX2; independent model",
+    "bytes": 607240,
+    "sha256": "1d76ab54664f2762964e80972229297078a1a3756e3d202e6b7cc020af08afab",
+    "required_extensions": [
+      "EXT_meshopt_compression",
+      "KHR_mesh_quantization",
+      "KHR_texture_basisu"
+    ],
+    "animations": []
+  },
+  {
+    "path": "public/models/street_bollard.glb",
+    "provider": "Tevy",
+    "source": "https://tevy.dev/models/black-steel-street-bollard",
+    "license": "CC0-1.0",
+    "notes": "LOD1; Meshopt+KTX2",
+    "bytes": 69240,
+    "sha256": "61c172808e1ce8399fced3fc73379349655e2abc20bd2a2789751cac4bf30c31",
+    "required_extensions": [
+      "EXT_meshopt_compression",
+      "KHR_mesh_quantization",
+      "KHR_texture_basisu"
+    ],
+    "animations": []
+  },
+  {
+    "path": "public/models/traffic_cone.glb",
+    "provider": "Tevy",
+    "source": "https://tevy.dev/models/traffic-cone",
+    "license": "CC0-1.0",
+    "notes": "LOD1; Meshopt+KTX2",
+    "bytes": 162320,
+    "sha256": "d1080ab6cf6c0bf6eca1c59480cff0849c1b0458b5dcc0454daecfcebb4c8a79",
+    "required_extensions": [
+      "EXT_meshopt_compression",
+      "KHR_mesh_quantization",
+      "KHR_texture_basisu"
+    ],
+    "animations": []
+  },
+  {
+    "path": "public/models/utility_4x4.glb",
+    "provider": "Mint",
+    "source": "https://mint.gg/free-3d-models/off-road-4x4-vehicle",
+    "license": "CC0-1.0",
+    "notes": "Generic 4x4; static; AI-generated; not actual Land Rover",
+    "bytes": 2132212,
+    "sha256": "f10c5758d53848b117454b49c8d4f9747f07e22a42030aed084415a4318bdfee",
+    "required_extensions": [],
+    "animations": []
+  },
+  {
+    "path": "public/models/visitor_worker.glb",
+    "provider": "Tevy",
+    "source": "https://tevy.dev/models/road-worker",
+    "license": "CC0-1.0",
+    "notes": "Rigged visitor with idle/walk animations; Meshopt+KTX2",
+    "bytes": 1637752,
+    "sha256": "5848e10e10f67492467ac8186e99b95f40594e33966de255ed8a83192afd1ae5",
+    "required_extensions": [
+      "EXT_meshopt_compression",
+      "KHR_mesh_quantization",
+      "KHR_texture_basisu"
+    ],
+    "animations": [
+      "idle",
+      "look_around",
+      "walk",
+      "wave"
+    ]
+  },
+  {
+    "path": "public/textures/asphalt_02_diff.jpg",
+    "source": "https://polyhaven.com/a/asphalt_02",
+    "provider": "Poly Haven",
+    "license": "CC0-1.0",
+    "notes": "1K texture for mobile",
+    "bytes": 731707,
+    "sha256": "1aa5ce99f58a625c71d48cfc3e68b65ca85ccb00f39e045c0a928608a0ea25ed"
+  },
+  {
+    "path": "public/textures/asphalt_02_nor_gl.jpg",
+    "source": "https://polyhaven.com/a/asphalt_02",
+    "provider": "Poly Haven",
+    "license": "CC0-1.0",
+    "notes": "1K texture for mobile",
+    "bytes": 1240122,
+    "sha256": "42a1c381b53204e83a982db2864479a30bc127bbdeebb1006f8ee51bff099df3"
+  },
+  {
+    "path": "public/textures/asphalt_02_rough.jpg",
+    "source": "https://polyhaven.com/a/asphalt_02",
+    "provider": "Poly Haven",
+    "license": "CC0-1.0",
+    "notes": "1K texture for mobile",
+    "bytes": 544032,
+    "sha256": "70ba3edc65525eb4dc366cf010ca7ae0bd34e0251ff0225c2dad627a873d0712"
+  },
+  {
+    "path": "public/textures/grass_path_diff.jpg",
+    "source": "https://polyhaven.com/a/grass_path_2",
+    "provider": "Poly Haven",
+    "license": "CC0-1.0",
+    "notes": "1K texture for mobile",
+    "bytes": 716010,
+    "sha256": "7f30b163739435c11f500f3818c7bb4922bab5f2734cc9ba6dd36817f0c9a8ab"
+  },
+  {
+    "path": "public/textures/grass_path_nor_gl.jpg",
+    "source": "https://polyhaven.com/a/grass_path_2",
+    "provider": "Poly Haven",
+    "license": "CC0-1.0",
+    "notes": "1K texture for mobile",
+    "bytes": 831959,
+    "sha256": "4f6e911619d4c79a6bc340a64eac1e5fcbae8e54ea2674ed1892f6a9a1dfb5fa"
+  },
+  {
+    "path": "public/textures/grass_path_rough.jpg",
+    "source": "https://polyhaven.com/a/grass_path_2",
+    "provider": "Poly Haven",
+    "license": "CC0-1.0",
+    "notes": "1K texture for mobile",
+    "bytes": 335245,
+    "sha256": "2aaf4400e7892d643a4f64d7347f2a0ca65051b5cb0c1b5d0ef383a65a5fa172"
+  },
+  {
+    "path": "public/textures/overcast_soil_puresky_2k.hdr",
+    "source": "https://polyhaven.com/a/urban_street_02",
+    "provider": "Poly Haven",
+    "license": "CC0-1.0",
+    "notes": "2K HDRI (renamed to match proposed loader)",
+    "bytes": 6905905,
+    "sha256": "cc3a48a0e2819786a133ccee33a81dfcf9692f6a7dbc3abeaebea43077892838"
+  },
+  {
+    "path": "public/textures/red_brick_03_diff.jpg",
+    "source": "https://polyhaven.com/a/red_brick_03",
+    "provider": "Poly Haven",
+    "license": "CC0-1.0",
+    "notes": "1K texture for mobile",
+    "bytes": 694500,
+    "sha256": "9c58254c099b2d211478f50a427fcdde622af24249ff2e94da41fb836f8c857f"
+  },
+  {
+    "path": "public/textures/red_brick_03_nor_gl.jpg",
+    "source": "https://polyhaven.com/a/red_brick_03",
+    "provider": "Poly Haven",
+    "license": "CC0-1.0",
+    "notes": "1K texture for mobile",
+    "bytes": 955430,
+    "sha256": "9bfd45e24720d851017c1e1678b70219c72239b2ac6b25e11d57d458bdab8503"
+  },
+  {
+    "path": "public/textures/red_brick_03_rough.jpg",
+    "source": "https://polyhaven.com/a/red_brick_03",
+    "provider": "Poly Haven",
+    "license": "CC0-1.0",
+    "notes": "1K texture for mobile",
+    "bytes": 286623,
+    "sha256": "cd865623c1422926848024e877103e9dfe857b2ca8221fce49264b74c9ff48b1"
+  }
+]
