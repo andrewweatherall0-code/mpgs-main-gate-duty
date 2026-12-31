@@ -101,6 +101,8 @@ export const SCENARIOS = [
       { id: 'b4', x: 56, y: 64, w: 24, h: 20, label: 'Thermos Flask', detail: 'Lukewarm Earl Grey tea. Smells slightly of wet dog.', category: 'redHerring', icon: 'thermos' }
     ],
     verdict: 'ADMIT',
+    accessStatus: 'MILITARY STAFF (DATR CANINE SQN)',
+    eduFact: 'UK Armed Forces vehicles on MOD plates (like KD 44 AA) are Crown-exempt from civilian DVSA MOTs and road tax — REME technicians inspect them to military standards.',
     reason: 'Valid regular MOD90, clean military registration, standard approved training equipment.',
     radioPrompt: 'Morning Sentry. Preece from Canine Squadron coming back from the tracking field. Check him through.',
     reactionAdmit: 'Out of the rain, Preece. Get those dogs fed before the CO takes his morning stroll.',
@@ -111,6 +113,7 @@ export const SCENARIOS = [
     id: 'SCN-002',
     shiftKey: 'DAY',
     modelKey: 'ravcVan',
+    paintHex: '#eef3f8',
     driver: {
       name: 'Gareth Oldfield',
       surname: 'OLDFIELD',
@@ -157,6 +160,8 @@ export const SCENARIOS = [
       { id: 'b4', x: 52, y: 62, w: 32, h: 22, label: 'Hoof Rasps & Nippers', detail: 'Standard farrier hand tools in canvas roll.', category: 'legit', icon: 'tools' }
     ],
     verdict: 'ADMIT',
+    accessStatus: 'PRE-BOOKED DIO DELIVERY PASS',
+    eduFact: 'DATR Remount Barracks employs qualified military and civilian farriers to shoe ceremonial and training horses across the regiment.',
     reason: 'Legitimate delivery order, verified contractor pass, unexpired vehicle documents, forge tanks tagged safely.',
     radioPrompt: 'Farrier delivery van at the drop arm. Check his consignment sheet against the daily DIO manifest.',
     reactionAdmit: 'Pies stay on the dashboard, Gareth. Gate 3 to Equine Training Wing. Keep under fifteen.',
@@ -167,6 +172,7 @@ export const SCENARIOS = [
     id: 'SCN-003',
     shiftKey: 'DAY',
     modelKey: 'ravcVan',
+    paintHex: '#aeb8c4',
     driver: {
       name: 'Darren Finch',
       surname: 'FINCH',
@@ -214,6 +220,8 @@ export const SCENARIOS = [
       { id: 'b4', x: 52, y: 60, w: 34, h: 22, label: 'Trenching Spade', detail: 'Standard agricultural drainage shovel.', category: 'legit', icon: 'tools' }
     ],
     verdict: 'DENY',
+    accessStatus: 'CONTRACTOR LISTED — CHECK VEHICLE DOCS',
+    eduFact: 'Even authorised contractors are refused entry (DENY) if their civilian vehicle lacks valid MOT, tax, or motor insurance — but it is a civil/traffic matter, not a military arrest.',
     reason: 'Civilian vehicle has expired MOT, unpaid road tax, and no active insurance on the Police National Computer.',
     radioPrompt: 'Vivaro van looks a right state. Run the registration through the PNC terminal before you lift that barrier.',
     reactionAdmit: 'You just waved through an uninsured rustbucket with no MOT! Guard Commander is pulling the logbook right now.',
@@ -224,6 +232,8 @@ export const SCENARIOS = [
     id: 'SCN-004',
     shiftKey: 'DAY',
     modelKey: 'horsebox',
+    towModelKey: 'civilianSuv',
+    paintHex: '#1e3a5f',
     driver: {
       name: 'Marcus Vance',
       surname: 'VANCE',
@@ -233,9 +243,9 @@ export const SCENARIOS = [
       portrait: 'vance.jpg'
     },
     vehicle: {
-      make: 'DAF',
-      model: 'LF 180 7.5t Rigid',
-      colour: 'Navy Blue',
+      make: 'Isuzu 4x4 & Trailer',
+      model: 'D-Max + Twin-Axle Horsebox',
+      colour: 'Navy Blue / White Trailer',
       registration: 'WA66 GZP',
       keeper: 'MIDLAND EQUINE PELLETS (UNLISTED)'
     },
@@ -271,8 +281,10 @@ export const SCENARIOS = [
       { id: 'b4', x: 56, y: 60, w: 28, h: 24, label: 'RF Spectrum Analyser', detail: 'CONTRABAND: Hand-held radio frequency reconnaissance scanner!', category: 'contraband', icon: 'radio' }
     ],
     verdict: 'DETAIN',
+    accessStatus: 'UNLISTED DELIVERY — CHECK PASS & TRAILER',
+    eduFact: 'Unauthorized drones and long-range optics near MoD sites breach Air Navigation Order & Official Secrets protections — always DETAIN rather than turning suspects away.',
     reason: 'Expired and altered visitor pass, concealed surveillance drone and long-range optics hidden in animal feed.',
-    radioPrompt: 'Seven-and-a-half-tonner at the barrier. We did not have feed on today gate sheet. Look close at that pass.',
+    radioPrompt: '4x4 towing a horse trailer at the barrier. We have no feed delivery on today gate sheet. Look close at that pass and check the trailer.',
     reactionAdmit: 'DISASTER! You let an undeclared reconnaissance platform roll straight into the Equine compound!',
     reactionDeny: 'Turn him away? Look at the back of that wagon, sentry! He is carrying spy gear! Hit the crash alarm!',
     reactionDetain: 'Roving patrol, Gate 1 now! Sentry has detained a hostile reconnaissance platform. Secure the cab!'
@@ -281,6 +293,7 @@ export const SCENARIOS = [
     id: 'SCN-005',
     shiftKey: 'DAY',
     modelKey: 'civilianSuv',
+    paintHex: '#52635c',
     driver: {
       name: 'Maj Helena Ross',
       surname: 'ROSS',
@@ -326,6 +339,8 @@ export const SCENARIOS = [
       { id: 'b4', x: 54, y: 62, w: 26, h: 20, label: 'Travel Sweets Tin', detail: 'Simpkins mixed fruit drops dusted in icing sugar.', category: 'redHerring', icon: 'tin' }
     ],
     verdict: 'ADMIT',
+    accessStatus: 'PERMANENT STATION VET PASS',
+    eduFact: 'DATR Melton Mowbray runs a specialist Equine & Canine Veterinary Hospital treating Military Working Dogs and Household Division horses.',
     reason: 'Authorised Senior Medical/Vet Officer with pristine MOD90 and registered personal vehicle.',
     radioPrompt: 'Major Ross at the line. She is due in theatre at the Vet Hospital in ten minutes. Validate and salute.',
     reactionAdmit: 'Proper salute rendered, barrier raised. Good drill. She has got surgery on an MWD this morning.',
@@ -383,6 +398,8 @@ export const SCENARIOS = [
       { id: 'b4', x: 56, y: 60, w: 28, h: 22, label: 'Lock Shims & Picks', detail: 'CONTRABAND: Padlock bypass shims & skeleton keys!', category: 'contraband', icon: 'knife' }
     ],
     verdict: 'DETAIN',
+    accessStatus: 'UNVERIFIED NIGHT CALLER',
+    eduFact: 'When ANPR flags an active Police National Computer (PNC) arrest warrant, MPGS sentries secure the lane (DETAIN) and hand over to local constabulary.',
     reason: 'Outstanding police arrest warrant on PNC, stolen power equipment with defaced serial numbers.',
     radioPrompt: 'Hilux pinged an automated red tag on the PNC terminal. Keep calm, keep him talking at the window.',
     reactionAdmit: 'He is an active fugitive wanted for plant theft and you just opened the gates! Lock down the depot!',
@@ -393,6 +410,7 @@ export const SCENARIOS = [
     id: 'SCN-007',
     shiftKey: 'NIGHT',
     modelKey: 'horsebox',
+    towModelKey: 'landRover',
     driver: {
       name: 'Capt Thomas Yardley',
       surname: 'YARDLEY',
@@ -403,9 +421,9 @@ export const SCENARIOS = [
       portrait: 'yardley.jpg'
     },
     vehicle: {
-      make: 'Equi-Trek',
-      model: 'Victory Horsebox 4.5t',
-      colour: 'Gloss Black',
+      make: 'MOD 4x4 & Equi-Trek',
+      model: 'Utility 4x4 + Horse Trailer',
+      colour: 'NATO Green / Equine Trailer',
       registration: 'YX22 MWE',
       keeper: "MOD — KING'S TROOP RHA"
     },
@@ -438,8 +456,10 @@ export const SCENARIOS = [
       { id: 'b4', x: 54, y: 58, w: 32, h: 26, label: 'Horse Blankets', detail: 'Clean folded regimental rugs and spare headcollars.', category: 'legit', icon: 'vest' }
     ],
     verdict: 'ADMIT',
+    accessStatus: "KING'S TROOP RHA MOVEMENT ORDER",
+    eduFact: "Ceremonial chargers from The King's Troop RHA and Household Cavalry regularly rotate from London to Melton Mowbray for grazing rest and rider training.",
     reason: 'Valid officer credentials, authorised military equestrian transport, clear ANPR.',
-    radioPrompt: "Horsebox pulling up. King's Troop officer coming up from Woolwich. Check the stalls and check ID.",
+    radioPrompt: "4x4 towing a horse trailer pulling up. King's Troop officer coming up from Woolwich. Check the stalls and check ID.",
     reactionAdmit: 'Clear. Escort to the Remount Lines. Keep the horn quiet so you do not spook the mounts.',
     reactionDeny: 'You just stranded two ceremonial chargers on the main road in the freezing sleet. Unbelievable.',
     reactionDetain: 'Detaining a commissioned horse officer with live mounts aboard? Put the radio down and use your eyes.'
@@ -448,6 +468,7 @@ export const SCENARIOS = [
     id: 'SCN-008',
     shiftKey: 'NIGHT',
     modelKey: 'civilianSuv',
+    paintHex: '#cbd5e1',
     driver: {
       name: 'Arthur Pendelton',
       surname: 'PENDELTON',
@@ -494,6 +515,8 @@ export const SCENARIOS = [
       { id: 'b4', x: 56, y: 60, w: 28, h: 22, label: 'Unsigned Invoice', detail: 'Missing Home Office / pharmacy controlled-drug counter-signature.', category: 'contraband', icon: 'doc' }
     ],
     verdict: 'DETAIN',
+    accessStatus: 'PRE-NOTIFIED VET COURIER',
+    eduFact: 'Ketamine is a Schedule 2 controlled veterinary anaesthetic — transporting unsealed vials without a signed requisition & chain-of-custody chit requires immediate detention.',
     reason: 'Unsealed and un-manifested Schedule 2 controlled veterinary pharmaceuticals in private boot compartment.',
     radioPrompt: 'Vet pharma courier at the barrier. Check the seals on his medical coolboxes thoroughly.',
     reactionAdmit: 'You just allowed undocumented Class B / Schedule 2 controlled drugs onto an MoD base!',
@@ -504,6 +527,7 @@ export const SCENARIOS = [
     id: 'SCN-009',
     shiftKey: 'NIGHT',
     modelKey: 'civilianSuv',
+    paintHex: '#b91c1c',
     driver: {
       name: 'LCpl Dean Gallagher',
       surname: 'GALLAGHER',
@@ -549,6 +573,8 @@ export const SCENARIOS = [
       { id: 'b4', x: 54, y: 60, w: 30, h: 24, label: 'Unpolished Boots', detail: 'Spare parade boots — RSM would have a fit.', category: 'redHerring', icon: 'boots' }
     ],
     verdict: 'DENY',
+    accessStatus: 'VISITING SERVING SOLDIER',
+    eduFact: 'An expired MOD Form 90 cannot be accepted for direct vehicle entry — the holder is denied barrier entry and directed to the Guardroom reception for verification and a temporary pass.',
     reason: 'MOD Form 90 is expired by over 12 months. Driver must report to guardroom for temporary day chit.',
     radioPrompt: 'Young Lance Corporal in the red Astra. Looks like he is running late for guard mount. Check his expiry.',
     reactionAdmit: 'He is carrying an out-of-date ID! You cannot let personnel onto an active establishment with expired MOD90s.',
@@ -559,6 +585,7 @@ export const SCENARIOS = [
     id: 'SCN-010',
     shiftKey: 'NIGHT',
     modelKey: 'ravcVan',
+    paintHex: '#f1f5f9',
     driver: {
       name: 'Wayne Corrick',
       surname: 'CORRICK',
@@ -605,6 +632,8 @@ export const SCENARIOS = [
       { id: 'b4', x: 52, y: 56, w: 36, h: 28, label: 'FALSE FLOOR: KNIFE', detail: 'CONTRABAND: Fixed-blade hunting knife & lock picks hidden under false deck!', category: 'contraband', icon: 'knife' }
     ],
     verdict: 'DETAIN',
+    accessStatus: 'SUBCONTRACTOR PASS LOGGED',
+    eduFact: 'Cloned registration plates allow hostile vehicles to mimic legitimate contractors — ANPR location conflict markers immediately escalate to DETAIN.',
     reason: 'ANPR flagged cloned vehicle registration, suspicious equipment and hunting knife hidden in chemical false bottom.',
     radioPrompt: 'Wait sentry... system flag! That plate is currently logged in Nottingham! The plate on that van is cloned!',
     reactionAdmit: 'DISASTER! You let a cloned vehicle with concealed weapons drive straight onto the airfield lines!',
@@ -660,6 +689,8 @@ export const SCENARIOS = [
       { id: 'b4', x: 54, y: 58, w: 30, h: 24, label: 'Yorkshire Tea & Mug', detail: 'Proper brew supplies for the RSM office.', category: 'redHerring', icon: 'thermos' }
     ],
     verdict: 'ADMIT',
+    accessStatus: 'SENIOR APPOINTMENT (RSM DATR)',
+    eduFact: 'The Regimental Sergeant Major (WO1) is the senior warrant officer responsible for discipline, standards, and drill across the establishment.',
     reason: 'Valid RSM identification, flawless credentials, authorised priority pass.',
     radioPrompt: 'Stand tall, sentry! Discovery Sport... that is the RSM! Check the pass smartly, do not hold her up.',
     reactionAdmit: 'Crisp drill, barrier up, salute thrown. The RSM gave you a sharp nod. Carry on.',
@@ -670,6 +701,7 @@ export const SCENARIOS = [
     id: 'SCN-012',
     shiftKey: 'HIGH_ALERT',
     modelKey: 'civilianSuv',
+    paintHex: '#1d4ed8',
     driver: {
       name: 'Pte Callum Evans',
       surname: 'EVANS',
@@ -715,6 +747,8 @@ export const SCENARIOS = [
       { id: 'b4', x: 54, y: 56, w: 34, h: 28, label: 'SMASHED STEERING LOCK', detail: 'CONTRABAND: Snapped ignition barrel & steering lock mechanism!', category: 'contraband', icon: 'tools' }
     ],
     verdict: 'DETAIN',
+    accessStatus: 'TRAINEE STAFF — CHECK VEHICLE PNC',
+    eduFact: 'Even a valid MOD 90 does not clear a stolen vehicle — PNC vehicle theft markers and physical ignition tampering require immediate detention for Military & Civil Police.',
     reason: 'Vehicle listed as stolen on Police National Computer, physical evidence of tampered steering lock in vehicle.',
     radioPrompt: 'Fiesta is flagged as active STOLEN on the terminal. Check driver identity against the PNC notification.',
     reactionAdmit: 'Are you blind? That motor was reported stolen two nights ago in Grantham! You let him drive right in!',
@@ -725,6 +759,7 @@ export const SCENARIOS = [
     id: 'SCN-013',
     shiftKey: 'HIGH_ALERT',
     modelKey: 'ravcVan',
+    paintHex: '#eef2f7',
     driver: {
       name: 'Hamish MacRae',
       surname: 'MACRAE',
@@ -772,6 +807,8 @@ export const SCENARIOS = [
       { id: 'b4', x: 54, y: 60, w: 32, h: 24, label: 'Flue Gas Analyser', detail: 'Calibrated Fluke diagnostic kit for heating plant.', category: 'legit', icon: 'radio' }
     ],
     verdict: 'ADMIT',
+    accessStatus: 'EMERGENCY WORK ORDER #42 (BLDG 42)',
+    eduFact: 'During emergency facilities call-outs, civilian tradespeople presenting a valid UK photo driving licence matching an approved Work Order chit may be issued escorted entry.',
     reason: 'Valid civilian driving licence, matching emergency work order ticket for kennel heating breakdown.',
     radioPrompt: 'Boiler breakdown guy for Kennel Block 4. The dogs are freezing. Verify his work chit and let him in.',
     reactionAdmit: 'Pass issued, signed the visitor book. Kennels will have hot radiators by lunch. Well done.',
@@ -782,6 +819,7 @@ export const SCENARIOS = [
     id: 'SCN-014',
     shiftKey: 'HIGH_ALERT',
     modelKey: 'civilianSuv',
+    paintHex: '#3b424c',
     driver: {
       name: 'Tariq Al-Mansoor',
       surname: 'AL-MANSOOR',
@@ -828,6 +866,8 @@ export const SCENARIOS = [
       { id: 'b4', x: 54, y: 58, w: 30, h: 24, label: 'Boxed Dates Gift', detail: 'Presentation box of Omani dates for Officers Mess.', category: 'redHerring', icon: 'tin' }
     ],
     verdict: 'ADMIT',
+    accessStatus: 'OC DATR VIP PROTOCOL LIST',
+    eduFact: 'Ceremonial dress swords declared on an official MoD Defence Protocol & Customs chit are lawful diplomatic gifts, not concealed contraband.',
     reason: 'Pre-cleared NATO/Allied visitor pass, declared ceremonial items, authenticated diplomatic mission.',
     radioPrompt: "VIP BMW approaching. Allied cavalry officer visiting the Equine Wing. Pass matches the OC's list.",
     reactionAdmit: 'VIP cleared with honours. Escort vehicle flagged to lead him to Station HQ. Proper drill.',
@@ -838,6 +878,7 @@ export const SCENARIOS = [
     id: 'SCN-015',
     shiftKey: 'HIGH_ALERT',
     modelKey: 'civilianSuv',
+    paintHex: '#dc2626',
     driver: {
       name: 'Simon Pettigrew',
       surname: 'PETTIGREW',
@@ -879,12 +920,14 @@ export const SCENARIOS = [
       'Notepad filled with gate sentry rotation timings'
     ],
     bootItems: [
-      { id: 'b1', x: 14, y: 20, w: 32, h: 26, label: 'GoPro & Suction Rig', detail: 'Action camera pre-mounted for dash filming without MoD press pass.', category: 'contraband', icon: 'camera' },
-      { id: 'b2', x: 54, y: 20, w: 32, h: 26, label: 'Directional Boom Mic', detail: 'Shotgun condenser mic wrapped in windjammer.', category: 'contraband', icon: 'radio' },
+      { id: 'b1', x: 14, y: 20, w: 32, h: 26, label: 'GoPro & Suction Rig', detail: 'UNAUTHORISED: Action camera pre-mounted for dash filming without MoD press pass (DENY entry).', category: 'unauthorised', icon: 'camera' },
+      { id: 'b2', x: 54, y: 20, w: 32, h: 26, label: 'Directional Boom Mic', detail: 'UNAUTHORISED: Shotgun condenser mic — no press accreditation (DENY entry).', category: 'unauthorised', icon: 'radio' },
       { id: 'b3', x: 16, y: 58, w: 32, h: 24, label: 'FOI Printouts', detail: 'Laminated spreadsheets on MoD expenditure (no base invite).', category: 'redHerring', icon: 'doc' },
-      { id: 'b4', x: 54, y: 58, w: 32, h: 24, label: 'Sentry Rotation Log', detail: 'Handwritten notes timing MPGS barrier handovers.', category: 'contraband', icon: 'doc' }
+      { id: 'b4', x: 54, y: 58, w: 32, h: 24, label: 'Sentry Rotation Log', detail: 'UNAUTHORISED: Handwritten notes timing gate handovers — no clearance to enter.', category: 'unauthorised', icon: 'doc' }
     ],
     verdict: 'DENY',
+    accessStatus: 'NO AUTHORISATION / UNACCREDITED PRESS',
+    eduFact: 'The Freedom of Information Act grants rights to request recorded information, never physical access to MoD land. Unaccredited press on the public approach are firmly DENIED, not arrested.',
     reason: 'No authorised MOD security clearance, attempting unauthorised access for unaccredited filming.',
     radioPrompt: 'Bloke in the red Civic claiming he can enter under Freedom of Information. Inform him firmly he cannot.',
     reactionAdmit: 'You just allowed an unaccredited reporter with covert recording gear onto the secure training grounds!',
@@ -941,6 +984,8 @@ export const SCENARIOS = [
       { id: 'b4', x: 54, y: 58, w: 34, h: 24, label: 'DATR TARGET MAP', detail: 'CRITICAL CONTRABAND: Hand-drawn map of ammo dump & fuel farm!', category: 'contraband', icon: 'doc' }
     ],
     verdict: 'DETAIN',
+    accessStatus: 'NONE — COUNTER-TERRORISM WATCHLIST',
+    eduFact: 'Priority Rule: Whenever criminal, terrorist, forgery, or contraband threats appear alongside expired MOT or tax, CRIME BEATS PAPERWORK — always DETAIN so the suspect cannot flee.',
     reason: 'Forged MOD90 pass, expired MOT, active National Counter Terrorism PNC alert, incendiary sabotage equipment.',
     radioPrompt: 'RED LIGHT! That Navara is a National Security BOLO! Deploy the vehicle arrestor net NOW!',
     reactionAdmit: 'CRITICAL COLLAPSE: You waved a sabotage unit into the base fuel farm! Station compromised!',

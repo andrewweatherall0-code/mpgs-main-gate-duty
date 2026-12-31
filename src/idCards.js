@@ -235,8 +235,9 @@ export function renderDrivingLicence(scenario, options = {}) {
   const base = import.meta.env.BASE_URL || './';
   const portraitUrl = driver.portrait ? `${base}textures/portraits/${driver.portrait}` : null;
 
+  const uvClass = options.uvActive ? 'uv-active' : '';
   const html = `
-    <div class="uk-id-card dvla-card" data-card-type="UK_LICENCE">
+    <div class="uk-id-card dvla-card ${uvClass}" data-card-type="UK_LICENCE">
       <!-- Pink/Blue DVLA Guilloche -->
       <svg class="card-guilloche" viewBox="0 0 340 214" preserveAspectRatio="none" aria-hidden="true">
         <defs>
@@ -247,6 +248,11 @@ export function renderDrivingLicence(scenario, options = {}) {
         </defs>
         <rect width="340" height="214" fill="url(#dvla-guil)"/>
       </svg>
+
+      <!-- UV-Reactive DVLA Crown Hologram -->
+      <div class="uv-overlay-layer" aria-hidden="true">
+        <span class="uv-authentic-stamp">UK DVLA • CROWN UV HOLOGRAM VERIFIED</span>
+      </div>
 
       <!-- Header with Union Flag & UK Oval -->
       <div class="dvla-header">
@@ -321,9 +327,18 @@ export function renderVisitorPass(scenario, options = {}) {
 
   const anomalyExpiryClass = focusBoost && isExpired ? 'focus-anomaly' : '';
   const anomalyTamperClass = focusBoost && isTampered ? 'focus-anomaly' : '';
+  const uvClass = options.uvActive ? 'uv-active' : '';
 
   const html = `
-    <div class="uk-id-card visitor-pass-card ${isTampered ? 'is-tampered' : ''}" data-card-type="VISITOR_PASS">
+    <div class="uk-id-card visitor-pass-card ${uvClass} ${isTampered ? 'is-tampered' : ''}" data-card-type="VISITOR_PASS">
+      <div class="uv-overlay-layer ${anomalyTamperClass}" aria-hidden="true">
+        ${
+          isTampered
+            ? '<span class="uv-forged-alert">⚠ UV FIBRES ABSENT — ALTERED LAMINATE &amp; FORGED INK!</span>'
+            : '<span class="uv-authentic-stamp">DATR GUARDROOM UV STAMP • AUTHENTIC</span>'
+        }
+      </div>
+
       <div class="vp-hazard-band">
         <span>VISITOR — ESCORT REQUIRED</span>
       </div>

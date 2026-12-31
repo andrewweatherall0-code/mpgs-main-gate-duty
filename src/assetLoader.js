@@ -36,7 +36,7 @@ export const ASSET_MANIFEST = {
     horsebox: {
       path: 'models/equine_horsebox.glb',
       axis: 'z',
-      size: 5.2,
+      size: 4.0,
       label: 'Generic Equine Trailer (CC0)',
       notes: 'Static AI-generated horse trailer prop'
     },
@@ -157,13 +157,13 @@ function buildPuddleRoughnessTexture(baseRoughImage) {
 
       const idx = (py * size + px) * 4;
       const baseRough = data[idx] / 255.0;
-      const dryVal = Math.min(0.88, Math.max(0.76, baseRough * 0.92 + 0.12));
+      const dryVal = Math.min(0.80, Math.max(0.68, baseRough * 0.85 + 0.10));
 
       let finalRough;
-      if (puddleVal < 0.42) {
+      if (puddleVal < 0.39) {
         finalRough = 0.15;
-      } else if (puddleVal < 0.56) {
-        const t = (puddleVal - 0.42) / 0.14;
+      } else if (puddleVal < 0.54) {
+        const t = (puddleVal - 0.39) / 0.15;
         const smoothT = t * t * (3.0 - 2.0 * t);
         finalRough = 0.15 * (1.0 - smoothT) + dryVal * smoothT;
       } else {
@@ -438,8 +438,8 @@ export class DATRAssetLoader {
       metalness: 0.08,
       clearcoat: 0.9,
       clearcoatRoughness: 0.1,
-      envMapIntensity: 1.35,
-      color: new THREE.Color(0x9ca3ab)
+      envMapIntensity: 1.25,
+      color: new THREE.Color(0x6e7680)
     });
   }
 

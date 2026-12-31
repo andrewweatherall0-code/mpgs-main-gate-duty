@@ -43,12 +43,12 @@
           <div class="tactical-pill" title="Simulated Duty Time & Weather">
             <span class="pill-dot pulse-green"></span>
             <span id="hud-clock" class="font-mono">06:00</span>
-            <span class="pill-sep">|</span>
-            <span id="hud-weather" class="pill-muted">RAIN</span>
+            <span class="pill-sep hud-hide-narrow">|</span>
+            <span id="hud-weather" class="pill-muted hud-hide-narrow">RAIN</span>
           </div>
-          <div class="tactical-pill score-pill" title="Duty Score & Strikes">
-            <span class="pill-label">PTS</span>
+          <div class="tactical-pill score-pill" title="Duty Score, Streak & Strikes">
             <span id="hud-score" class="font-mono">0000</span>
+            <span id="hud-streak" class="streak-chip font-mono" hidden>×2</span>
             <span class="strike-pips" aria-label="Disciplinary Strikes">
               <i id="strike-1" class="strike-pip"></i>
               <i id="strike-2" class="strike-pip"></i>
@@ -62,25 +62,24 @@
         <div class="hud-cluster hud-center">
           <div id="hud-alert-pill" class="tactical-pill alert-pill" title="Current BIKINI Security State">
             <span class="alert-dot"></span>
-            <span id="hud-alert-state" class="font-mono">BIKINI BLACK</span>
+            <span id="hud-alert-state" class="font-mono">BLACK</span>
           </div>
         </div>
 
         <div class="hud-cluster hud-right">
-          <button type="button" id="btn-easy-toggle" class="tactical-pill hud-btn font-mono easy-on" aria-pressed="true" title="Toggle Easy Cadet Assist Mode">
-            <span>EASY: ON</span>
+          <button type="button" id="btn-rules" class="tactical-pill hud-btn btn-icon-only font-mono" aria-label="Gate Orders & Rules" title="Gate Orders & How To Play">
+            <span>?</span>
           </button>
-          <button type="button" id="btn-diagnostics" class="tactical-pill hud-btn font-mono" title="Asset Diagnostics & CC0 Manifest">
-            <span id="diag-dot" class="pill-dot pulse-amber"></span>
-            <span id="diag-short">LOAD</span>
+          <button type="button" id="btn-easy-toggle" class="tactical-pill hud-btn font-mono easy-on" aria-pressed="true" title="Toggle Easy Cadet Assist Mode">
+            <span>EASY</span>
           </button>
           <button type="button" id="btn-audio-toggle" class="tactical-pill hud-btn btn-icon-only" aria-label="Toggle Audio Mute" aria-pressed="false" title="Audio On / Mute">
-            <svg id="icon-audio-on" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg id="icon-audio-on" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
               <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
               <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
             </svg>
-            <svg id="icon-audio-off" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden>
+            <svg id="icon-audio-off" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden>
               <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
               <line x1="23" y1="9" x2="17" y2="15"></line>
               <line x1="17" y1="9" x2="23" y2="15"></line>
@@ -89,13 +88,19 @@
         </div>
       </header>
 
-      <!-- Bottom-of-Canvas Row: Scenario Counter + Camera Preset Selector -->
+      <!-- Bottom-of-Canvas Row: Scenario Counter + Diagnostics Chip + Camera Preset Selector -->
       <div class="viewport-bottom-bar">
-        <div class="scenario-chip font-mono">
-          <span id="hud-date">14 NOV 2024</span>
-          <span class="pill-sep">•</span>
-          <span id="hud-queue">VEH 01/16</span>
-          <span id="hud-focus-badge" class="focus-badge" hidden>BREW FOCUS</span>
+        <div class="viewport-bottom-left">
+          <div class="scenario-chip font-mono">
+            <span id="hud-date">14 NOV 2024</span>
+            <span class="pill-sep">•</span>
+            <span id="hud-queue">VEH 01/16</span>
+            <span id="hud-focus-badge" class="focus-badge" hidden>BREW FOCUS</span>
+          </div>
+          <button type="button" id="btn-diagnostics" class="diag-chip font-mono" title="Asset Diagnostics & CC0 Manifest">
+            <span id="diag-dot" class="pill-dot pulse-amber"></span>
+            <span id="diag-short">LOAD</span>
+          </button>
         </div>
 
         <nav class="camera-rig-controller" aria-label="Camera Presets">
@@ -166,10 +171,14 @@
             <span id="id-driver-name" class="driver-name-line">Awaiting vehicle...</span>
             <span id="id-driver-role" class="driver-role-line font-mono">—</span>
           </div>
-          <button type="button" id="btn-uv-toggle" class="tool-chip font-mono" aria-pressed="false" title="Toggle Tactical UV Inspection Lamp">
-            UV LAMP: OFF
-          </button>
+          <div class="id-toolbar-actions">
+            <span class="today-chip font-mono" title="Simulated Duty Date">TODAY: 14 NOV 2024</span>
+            <button type="button" id="btn-uv-toggle" class="tool-chip font-mono" aria-pressed="false" title="Toggle Tactical UV Inspection Lamp">
+              UV: OFF
+            </button>
+          </div>
         </div>
+        <div id="id-access-badge" class="access-strip font-mono" hidden>—</div>
         <div id="id-card-mount" class="id-card-stage">
           <div class="empty-state font-mono">VEHICLE APPROACHING CHECKPOINT...</div>
         </div>
@@ -199,6 +208,10 @@
           </div>
 
           <div class="pnc-grid">
+            <div class="pnc-cell pnc-cell-wide">
+              <span class="pnc-lbl">BASE ACCESS / GATE MANIFEST</span>
+              <span id="pnc-access" class="pnc-val">—</span>
+            </div>
             <div class="pnc-cell">
               <span class="pnc-lbl">REGISTERED KEEPER</span>
               <span id="pnc-keeper" class="pnc-val">—</span>
@@ -292,8 +305,50 @@
       </button>
     </footer>
 
-    <!-- Verdict Feedback Toast -->
-    <div id="verdict-feedback" class="verdict-feedback font-mono" hidden></div>
+    <!-- Educational Gate Debrief Card -->
+    <div id="verdict-feedback" class="verdict-feedback font-mono" role="dialog" aria-live="polite" hidden>
+      <div class="verdict-head">
+        <span id="verdict-title">✓ CORRECT</span>
+        <span id="verdict-pts" class="verdict-pts">+100 PTS</span>
+      </div>
+      <p id="verdict-body" class="verdict-body"></p>
+      <div id="verdict-fact" class="verdict-fact"></div>
+      <button type="button" id="btn-next-vehicle" class="btn-next-vehicle font-mono">NEXT VEHICLE →</button>
+    </div>
+
+    <!-- Welcome / Gate Orders Rules Modal -->
+    <div id="rules-modal" class="modal-backdrop">
+      <div class="modal-card rules-card font-mono">
+        <div class="modal-header">
+          <span>MPGS GATE ORDERS — DATR MELTON MOWBRAY</span>
+        </div>
+        <div class="modal-body rules-body">
+          <p class="rules-intro">
+            Check each vehicle's <strong>ID</strong>, <strong>ANPR</strong> &amp; <strong>Boot</strong>, then choose one action:
+          </p>
+          <div class="rules-grid">
+            <div class="rule-row rule-admit">
+              <span class="rule-badge">ADMIT</span>
+              <span>Valid ID, clean ANPR &amp; safe boot. Let them in.</span>
+            </div>
+            <div class="rule-row rule-deny">
+              <span class="rule-badge">DENY</span>
+              <span><strong>Paperwork only</strong> — expired ID, no MOT/tax/insurance, or no pass. Turn them around.</span>
+            </div>
+            <div class="rule-row rule-detain">
+              <span class="rule-badge">DETAIN</span>
+              <span><strong>Crime or threat</strong> — forged ID, stolen/cloned plate, warrant, BOLO, or contraband. Lock the lane!</span>
+            </div>
+          </div>
+          <div class="rules-tips">
+            <div>★ <strong>Military MOD plates</strong> (e.g. <code>KD 44 AA</code>) are <strong>Crown-exempt</strong> from civilian MOT/tax.</div>
+            <div>★ <strong>Crime beats paperwork:</strong> no MOT + terror alert or contraband = <strong>DETAIN</strong>, not DENY.</div>
+            <div>★ Today's duty date is <strong>14 NOV 2024</strong>.</div>
+          </div>
+          <button type="button" id="btn-close-rules" class="btn-restart font-mono">START GATE DUTY</button>
+        </div>
+      </div>
+    </div>
 
     <!-- Asset Diagnostics & CC0 Attribution Modal -->
     <div id="diagnostics-modal" class="modal-backdrop" hidden>

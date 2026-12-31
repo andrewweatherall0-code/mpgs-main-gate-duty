@@ -32,6 +32,7 @@ import {
 const STATE = {
   scenarioIndex: 0,
   score: 0,
+  streak: 0,
   strikes: 0,
   maxStrikes: 5,
   easyMode: true,
@@ -47,6 +48,9 @@ const STATE = {
   activeVehicleGroup: null,
   inspectedBootIds: new Set(),
   simMinutes: 6 * 60, // Starts 06:00
+  debriefAdvanceTimer: null,
+  waitingForDebriefDismiss: false,
+  lastVehicleZ: -34.0,
   kettle: {
     state: 'IDLE', // 'IDLE' | 'BOILING' | 'COOLDOWN'
     progress: 0,
@@ -56,14 +60,14 @@ const STATE = {
 
 const CAMERA_PRESETS = {
   GATE: {
-    pos: new THREE.Vector3(-3.3, 1.85, 3.4),
-    target: new THREE.Vector3(0.15, 1.25, -3.2),
-    fov: 54
+    pos: new THREE.Vector3(-3.5, 2.05, 4.3),
+    target: new THREE.Vector3(-0.15, 1.35, -3.5),
+    fov: 55
   },
   BARRIER: {
-    pos: new THREE.Vector3(0.35, 1.42, 4.9),
-    target: new THREE.Vector3(0.0, 1.15, -2.6),
-    fov: 50
+    pos: new THREE.Vector3(-1.85, 1.36, 1.35),
+    target: new THREE.Vector3(-0.2, 0.95, -3.5),
+    fov: 48
   },
   CCTV: {
     pos: new THREE.Vector3(6.8, 5.4, 5.6),
@@ -153,16 +157,22 @@ const camLerpTarget = CAMERA_PRESETS.GATE.target.clone();
  * 4. LIGHTING & CUSTOM GRADIENT SKY DOME
  * ========================================================================== */
 
+let skyMat = null;
+let hemiLight = null;
+let keyLight = null;
+let canopyFlood = null;
+let guardroomTungsten = null;
+
 function setupLightingAndSky() {
-  // Inverted hemisphere sky dome: rainy slate #2c353d (zenith) -> mist gray #4b5563 (horizon)
+  // Inverted hemisphere sky dome: dynamically tuned per shift (DAY/NIGHT/HIGH_ALERT)
   const skyGeo = new THREE.SphereGeometry(125, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.56);
-  const skyMat = new THREE.ShaderMaterial({
+  skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     fog: false,
     uniforms: {
-      uZenithColor: { value: new THREE.Color('#2c353d') },
-      uHorizonColor: { value: new THREE.Color('#4b5563') }
+      uZenithColor: { value: new THREE.Color('#4a5f73') },
+      uHorizonColor: { value: new THREE.Color('#8da0b2') }
     },
     vertexShader: /* glsl */ `
       varying vec3 vWorldPos;
@@ -187,11 +197,11 @@ function setupLightingAndSky() {
   scene.add(skyDome);
 
   // Overcast East Midlands hemisphere light
-  const hemiLight = new THREE.HemisphereLight(0x8899aa, 0x262b26, 0.85);
+  hemiLight = new THREE.HemisphereLight(0xa4b6c6, 0x343d32, 1.15);
   scene.add(hemiLight);
 
   // Key overcast directional light with shadow map
-  const keyLight = new THREE.DirectionalLight(0xd9e4f0, 1.35);
+  keyLight = new THREE.DirectionalLight(0xeef4fa, 2.05);
   keyLight.position.set(18, 28, 16);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(1024, 1024);
@@ -205,14 +215,14 @@ function setupLightingAndSky() {
   scene.add(keyLight);
 
   // Canopy overhead cool floodlight illuminating barrier inspection zone
-  const canopyFlood = new THREE.SpotLight(0xeef5ff, 3.2, 24, Math.PI / 3.1, 0.55, 1.4);
+  canopyFlood = new THREE.SpotLight(0xeef5ff, 3.2, 24, Math.PI / 3.1, 0.55, 1.4);
   canopyFlood.position.set(0.0, 4.7, -1.5);
   canopyFlood.target.position.set(0.0, 0.0, -2.5);
   scene.add(canopyFlood);
   scene.add(canopyFlood.target);
 
-  // Warm tungsten glow spilling from guardroom window onto wet tarmac (#ffb356, intensity 1.8)
-  const guardroomTungsten = new THREE.PointLight(0xffb356, 1.8, 12.0, 1.5);
+  // Warm tungsten glow spilling from guardroom window onto wet tarmac (#ffb356)
+  guardroomTungsten = new THREE.PointLight(0xffb356, 1.8, 12.0, 1.5);
   guardroomTungsten.position.set(-4.3, 2.05, -0.6);
   scene.add(guardroomTungsten);
 
@@ -838,14 +848,14 @@ async function buildWorldEnvironment() {
  * 6. VEHICLE SPAWNING (REAL GLBs + UK NUMBER PLATE + HEADLIGHTS)
  * ========================================================================== */
 
-function createUKPlateMesh(regText) {
+function createUKPlateMesh(regText, isRear = false) {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 64;
   const ctx = canvas.getContext('2d');
 
-  // Front UK plate (white background, blue UK band, bold black chars)
-  ctx.fillStyle = '#f8fafc';
+  // UK plate: white front (#f8fafc), yellow rear (#facc15)
+  ctx.fillStyle = isRear ? '#facc15' : '#f8fafc';
   ctx.fillRect(0, 0, 256, 64);
   ctx.fillStyle = '#1d4ed8';
   ctx.fillRect(0, 0, 38, 64);
@@ -871,23 +881,51 @@ function createUKPlateMesh(regText) {
   );
 }
 
-function spawnScenarioVehicle(scenario) {
-  if (STATE.activeVehicleGroup) {
-    scene.remove(STATE.activeVehicleGroup);
-    STATE.activeVehicleGroup = null;
-  }
+/**
+ * Clones body paint material to apply per-scenario colour, makes built-in
+ * front/rear lamp meshes emissive, and collects wheel pivot nodes for spinning.
+ */
+function applyVehiclePaintAndLights(model, paintHex) {
+  const wheels = [];
+  model.traverse((obj) => {
+    if (/^wheel_(FL|FR|RL|RR)$/i.test(obj.name)) {
+      wheels.push(obj);
+    }
+    if (!obj.isMesh || !obj.material) return;
+    const isArray = Array.isArray(obj.material);
+    const mats = isArray ? obj.material : [obj.material];
+    const clonedMats = mats.map((m) => {
+      if (!m) return m;
+      const mName = (m.name || '').toLowerCase();
+      if (paintHex && (mName === 'paint_body' || mName === 'paint')) {
+        const nm = m.clone();
+        nm.color.set(paintHex);
+        if ('metalness' in nm) nm.metalness = 0.42;
+        if ('roughness' in nm) nm.roughness = 0.28;
+        return nm;
+      }
+      if (mName === 'light_front_body') {
+        const nm = m.clone();
+        nm.emissive = new THREE.Color(0xfff4d6);
+        nm.emissiveIntensity = 3.2;
+        return nm;
+      }
+      if (mName === 'light_rear_body' || mName === 'lamp_red_body' || mName === 'light_rear') {
+        const nm = m.clone();
+        nm.emissive = new THREE.Color(0xff1e1e);
+        nm.emissiveIntensity = 2.2;
+        return nm;
+      }
+      return m;
+    });
+    obj.material = isArray ? clonedMats : clonedMats[0];
+  });
+  return wheels;
+}
 
-  const root = new THREE.Group();
-  root.name = `Vehicle_${scenario.id}`;
-
-  const model = assetLoader.getInstance(scenario.modelKey);
-  const size = model.userData.normalizedSize || new THREE.Vector3(2.0, 1.8, 4.6);
-
-  // All supplied CC0 vehicle GLBs orient front toward +Z (facing the barrier at z = 0)
-  root.add(model);
-
+function attachFrontLightsAndPlate(parent, size, regText, zOffset = 0) {
   const halfZ = size.z * 0.5;
-  const halfX = Math.min(size.x * 0.36, 0.85);
+  const halfX = Math.min(size.x * 0.36, 0.82);
 
   // Glowing LED/halogen headlamps (bloom cleanly with BloomEffect threshold 0.82)
   const headlampMat = new THREE.MeshStandardMaterial({
@@ -897,36 +935,153 @@ function spawnScenarioVehicle(scenario) {
     roughness: 0.1
   });
   for (const sx of [-halfX, halfX]) {
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), headlampMat);
-    lamp.position.set(sx, 0.78, halfZ + 0.02);
-    root.add(lamp);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.105, 10, 10), headlampMat);
+    lamp.position.set(sx, 0.78, zOffset + halfZ + 0.02);
+    parent.add(lamp);
   }
 
   // Forward headlamp spotlight pool on the wet tarmac
-  const headlightBeam = new THREE.SpotLight(0xfff2d6, 3.6, 20, Math.PI / 4.2, 0.65, 1.5);
-  headlightBeam.position.set(0, 0.9, halfZ);
-  headlightBeam.target.position.set(0, 0.0, halfZ + 7.0);
-  root.add(headlightBeam);
-  root.add(headlightBeam.target);
+  const headlightBeam = new THREE.SpotLight(0xfff2d6, 3.8, 22, Math.PI / 4.2, 0.65, 1.5);
+  headlightBeam.position.set(0, 0.9, zOffset + halfZ);
+  headlightBeam.target.position.set(0, 0.0, zOffset + halfZ + 7.5);
+  parent.add(headlightBeam);
+  parent.add(headlightBeam.target);
+
+  // Dynamic UK white front number plate
+  const plateMesh = createUKPlateMesh(regText, false);
+  plateMesh.position.set(0, 0.50, zOffset + halfZ + 0.04);
+  parent.add(plateMesh);
+}
+
+function attachRearLightsAndPlate(parent, size, regText, zOffset = 0, isTrailer = false) {
+  const halfZ = size.z * 0.5;
+  const halfX = isTrailer ? 0.78 : Math.min(size.x * 0.36, 0.82);
+  const tailY = isTrailer ? 0.72 : 0.82;
+  const rearZ = zOffset - halfZ;
 
   // Glowing red tail lamps
   const tailMat = new THREE.MeshStandardMaterial({
     color: 0xff2222,
     emissive: new THREE.Color(0xff1a1a),
-    emissiveIntensity: 2.2
+    emissiveIntensity: 2.4
   });
   for (const sx of [-halfX, halfX]) {
     const tail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.1, 0.06), tailMat);
-    tail.position.set(sx, 0.82, -halfZ - 0.02);
-    root.add(tail);
+    tail.position.set(sx, tailY, rearZ - 0.02);
+    parent.add(tail);
   }
 
-  // Dynamic UK front number plate
-  const plateMesh = createUKPlateMesh(scenario.vehicle.registration);
-  plateMesh.position.set(0, 0.52, halfZ + 0.04);
-  root.add(plateMesh);
+  // Dynamic UK yellow rear number plate facing backwards (-Z)
+  const rearPlate = createUKPlateMesh(regText, true);
+  rearPlate.rotation.y = Math.PI;
+  rearPlate.position.set(0, isTrailer ? 0.56 : 0.54, rearZ - 0.045);
+  parent.add(rearPlate);
+}
 
+/**
+ * Removes the AI-generated open barn doors and lowered sideways ramps (|x| > 0.45
+ * in raw local mesh coords) from the cloned equine_horsebox.glb mesh so the trailer
+ * travels cleanly behind the towing 4x4 without doors sticking out into traffic.
+ */
+function stripTrailerSideWings(trailerRoot) {
+  trailerRoot.traverse((obj) => {
+    if (!obj.isMesh || !obj.geometry || !obj.geometry.attributes?.position) return;
+    const origGeo = obj.geometry;
+    const pos = origGeo.attributes.position;
+    const idx = origGeo.index;
+    if (idx) {
+      const kept = [];
+      for (let i = 0; i < idx.count; i += 3) {
+        const a = idx.getX(i);
+        const b = idx.getX(i + 1);
+        const c = idx.getX(i + 2);
+        if (
+          Math.abs(pos.getX(a)) <= 0.455 &&
+          Math.abs(pos.getX(b)) <= 0.455 &&
+          Math.abs(pos.getX(c)) <= 0.455
+        ) {
+          kept.push(a, b, c);
+        }
+      }
+      if (kept.length > 0 && kept.length < idx.count) {
+        const cleanGeo = origGeo.clone();
+        cleanGeo.setIndex(kept);
+        cleanGeo.computeBoundingBox();
+        cleanGeo.computeBoundingSphere();
+        obj.geometry = cleanGeo;
+      }
+    }
+  });
+}
+
+function spawnScenarioVehicle(scenario) {
+  if (STATE.activeVehicleGroup) {
+    scene.remove(STATE.activeVehicleGroup);
+    STATE.activeVehicleGroup = null;
+  }
+
+  const root = new THREE.Group();
+  root.name = `Vehicle_${scenario.id}`;
+  const wheels = [];
+
+  if (scenario.modelKey === 'horsebox') {
+    // Realistic Tow Vehicle + Horse Trailer Rig (equine_horsebox.glb is a static unpowered trailer)
+    const towKey = scenario.towModelKey || 'landRover';
+    const towModel = assetLoader.getInstance(towKey);
+    const towSize = towModel.userData.normalizedSize || new THREE.Vector3(2.1, 1.8, 4.5);
+    wheels.push(...applyVehiclePaintAndLights(towModel, scenario.paintHex));
+    root.add(towModel);
+
+    const trailerModel = assetLoader.getInstance('horsebox');
+    stripTrailerSideWings(trailerModel);
+    const trailerSize = trailerModel.userData.normalizedSize || new THREE.Vector3(1.92, 2.25, 4.0);
+    // Align trailer cleanly behind lead 4x4 with visible drawbar gap
+    const towRearZ = -towSize.z * 0.5;
+    const trailerCenterZ = towRearZ - trailerSize.z * 0.5 - 0.28;
+    trailerModel.position.set(0, 0, trailerCenterZ);
+    root.add(trailerModel);
+
+    // 3D steel swan-neck towbar beam, towball, hitch collar & breakaway cable
+    const steelMat = new THREE.MeshStandardMaterial({
+      color: 0x262c34,
+      roughness: 0.42,
+      metalness: 0.85
+    });
+    const towBar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.86), steelMat);
+    towBar.position.set(0, 0.39, towRearZ - 0.18);
+    towBar.castShadow = true;
+    root.add(towBar);
+
+    const towBall = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 12), steelMat);
+    towBall.position.set(0, 0.44, towRearZ - 0.24);
+    root.add(towBall);
+
+    const hitchCollar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.18), steelMat);
+    hitchCollar.position.set(0, 0.43, towRearZ - 0.28);
+    root.add(hitchCollar);
+
+    const cableMat = new THREE.MeshStandardMaterial({ color: 0x111519, roughness: 0.7 });
+    const safetyCable = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.62, 6), cableMat);
+    safetyCable.rotation.x = Math.PI / 2;
+    safetyCable.position.set(0.08, 0.34, towRearZ - 0.16);
+    root.add(safetyCable);
+
+    // Front headlights + white UK plate on towing 4x4; red tail lamps + yellow plate on trailer rear
+    attachFrontLightsAndPlate(root, towSize, scenario.vehicle.registration, 0);
+    attachRearLightsAndPlate(root, trailerSize, scenario.vehicle.registration, trailerCenterZ, true);
+  } else {
+    const model = assetLoader.getInstance(scenario.modelKey);
+    const size = model.userData.normalizedSize || new THREE.Vector3(2.0, 1.8, 4.6);
+    wheels.push(...applyVehiclePaintAndLights(model, scenario.paintHex));
+    root.add(model);
+
+    attachFrontLightsAndPlate(root, size, scenario.vehicle.registration, 0);
+    attachRearLightsAndPlate(root, size, scenario.vehicle.registration, 0, false);
+  }
+
+  root.userData.wheels = wheels;
   root.position.set(-0.25, 0, -34.0);
+  STATE.lastVehicleZ = -34.0;
   scene.add(root);
   STATE.activeVehicleGroup = root;
 }
@@ -962,12 +1117,68 @@ function applyShiftProfile(shiftKey) {
   document.body.classList.remove('alert-state-black', 'alert-state-amber', 'alert-state-red');
   document.body.classList.add(shift.alertClass);
 
-  document.getElementById('hud-alert-state').textContent = shift.alertState;
+  document.getElementById('hud-alert-state').textContent = shift.alertState.replace('BIKINI ', '');
   document.getElementById('uhf-mandate-tag').textContent = shift.alertState;
   document.getElementById('hud-weather').textContent =
     shift.key === 'DAY' ? 'DRIZZLE' : shift.key === 'NIGHT' ? 'HVY RAIN' : 'STORM';
 
-  scene.fog.density = shift.ambientFog;
+  // Dynamic sky, fog & lighting differentiation between DAY, NIGHT and HIGH_ALERT
+  if (shift.key === 'DAY') {
+    if (skyMat) {
+      skyMat.uniforms.uZenithColor.value.set('#4a5f73');
+      skyMat.uniforms.uHorizonColor.value.set('#8da0b2');
+    }
+    if (hemiLight) {
+      hemiLight.color.setHex(0xa4b6c6);
+      hemiLight.groundColor.setHex(0x343d32);
+      hemiLight.intensity = 1.15;
+    }
+    if (keyLight) {
+      keyLight.color.setHex(0xeef4fa);
+      keyLight.intensity = 2.05;
+    }
+    if (canopyFlood) canopyFlood.intensity = 3.0;
+    if (guardroomTungsten) guardroomTungsten.intensity = 1.6;
+    scene.fog.color.setHex(0x647484);
+    scene.fog.density = 0.012;
+  } else if (shift.key === 'NIGHT') {
+    if (skyMat) {
+      skyMat.uniforms.uZenithColor.value.set('#141c24');
+      skyMat.uniforms.uHorizonColor.value.set('#25313d');
+    }
+    if (hemiLight) {
+      hemiLight.color.setHex(0x4a5d73);
+      hemiLight.groundColor.setHex(0x161a16);
+      hemiLight.intensity = 0.48;
+    }
+    if (keyLight) {
+      keyLight.color.setHex(0x8fa8c8);
+      keyLight.intensity = 0.65;
+    }
+    if (canopyFlood) canopyFlood.intensity = 4.2;
+    if (guardroomTungsten) guardroomTungsten.intensity = 2.5;
+    scene.fog.color.setHex(0x161d24);
+    scene.fog.density = 0.022;
+  } else {
+    if (skyMat) {
+      skyMat.uniforms.uZenithColor.value.set('#1a151c');
+      skyMat.uniforms.uHorizonColor.value.set('#2d2229');
+    }
+    if (hemiLight) {
+      hemiLight.color.setHex(0x5a4c59);
+      hemiLight.groundColor.setHex(0x181414);
+      hemiLight.intensity = 0.52;
+    }
+    if (keyLight) {
+      keyLight.color.setHex(0xb39eb3);
+      keyLight.intensity = 0.75;
+    }
+    if (canopyFlood) canopyFlood.intensity = 4.5;
+    if (guardroomTungsten) guardroomTungsten.intensity = 2.6;
+    scene.fog.color.setHex(0x1c1820);
+    scene.fog.density = 0.025;
+  }
+
   rainSystem.setIntensity(shift.rainMode);
 
   if (changed && shift.key === 'HIGH_ALERT') {
@@ -1019,6 +1230,60 @@ function clearSuggestedButtons() {
   });
 }
 
+function formatTaxMotText(value) {
+  if (!value) return 'UNKNOWN';
+  if (/EXEMPT_MOD/i.test(value)) return 'MOD CROWN EXEMPT ✓';
+  return value;
+}
+
+function formatPNCFlag(flag) {
+  if (!flag || flag === 'NONE') return 'CLEAR (No PNC flags)';
+  const map = {
+    PNC_VEHICLE_NO_INSURANCE: 'NO MOTOR INSURANCE (civil traffic issue — DENY)',
+    WARRANT_OUTSTANDING: 'ARREST WARRANT OUTSTANDING (DETAIN!)',
+    CLONED_REGISTRATION_WARNING: 'CLONED PLATE CONFLICT (DETAIN!)',
+    STOLEN_VEHICLE_CIRCULATION: 'REPORTED STOLEN VEHICLE (DETAIN!)',
+    PNC_COUNTER_TERRORISM_ALERT: 'COUNTER-TERRORISM WATCHLIST BOLO (DETAIN!)'
+  };
+  return map[flag] || flag.replace(/_/g, ' ');
+}
+
+function isBadCivilianDocs(anpr) {
+  return /EXPIRED|UNPAID/i.test(`${anpr.tax} ${anpr.mot}`);
+}
+
+function isNoAuthScenario(sc) {
+  return /no visitor authorization|no authorisation/i.test(`${sc.anpr.notes} ${sc.accessStatus || ''}`);
+}
+
+function getBootIconSVG(iconKey) {
+  const s = 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
+  const icons = {
+    sleeve: `<rect x="4" y="8" width="16" height="8" rx="3" ${s}/><path d="M9 8v8M15 8v8" ${s}/>`,
+    crate: `<rect x="3" y="5" width="18" height="14" rx="2" ${s}/><path d="M8 5v14M12 5v14M16 5v14M3 10h18" ${s}/>`,
+    boots: `<path d="M6 5h5v9l4 2a2 2 0 0 1 1 2v1H5V5z" ${s}/>`,
+    thermos: `<rect x="8" y="6" width="8" height="14" rx="2" ${s}/><path d="M9 6V4h6v2M8 11h8" ${s}/>`,
+    box: `<path d="M4 8l8-4 8 4v8l-8 4-8-4V8z" ${s}/><path d="M4 8l8 4 8-4M12 12v8" ${s}/>`,
+    tank: `<rect x="7" y="6" width="10" height="14" rx="3" ${s}/><path d="M10 6V4h4v2M7 12h10" ${s}/>`,
+    pie: `<ellipse cx="12" cy="14" rx="8" ry="5" ${s}/><path d="M5 13c0-4 3-7 7-7s7 3 7 7" ${s}/>`,
+    tools: `<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2-2 2.5-2.5z" ${s}/>`,
+    hose: `<circle cx="12" cy="12" r="7" ${s}/><circle cx="12" cy="12" r="3" ${s}/><path d="M19 12h3" ${s}/>`,
+    vest: `<path d="M8 4l4 3 4-3 3 4-2 2v10H7V10L5 8l3-4z" ${s}/>`,
+    sack: `<path d="M9 5h6l-1 3c3 2 5 6 5 9a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3c0-3 2-7 5-9L9 5z" ${s}/>`,
+    drone: `<circle cx="6" cy="7" r="2.5" ${s}/><circle cx="18" cy="7" r="2.5" ${s}/><circle cx="6" cy="17" r="2.5" ${s}/><circle cx="18" cy="17" r="2.5" ${s}/><path d="M8 9l8 6M16 9l-8 6" ${s}/><rect x="9.5" y="10" width="5" height="4" rx="1" ${s}/>`,
+    camera: `<rect x="3" y="7" width="18" height="12" rx="2" ${s}/><circle cx="12" cy="13" r="3.5" ${s}/><path d="M8 7l1.5-2h5L16 7" ${s}/>`,
+    radio: `<rect x="7" y="7" width="10" height="13" rx="2" ${s}/><path d="M10 7V3M10 11h4M10 14h4" ${s}/>`,
+    medkit: `<rect x="3" y="6" width="18" height="14" rx="2" ${s}/><path d="M9 6V4h6v2M12 10v6M9 13h6" ${s}/>`,
+    tin: `<ellipse cx="12" cy="8" rx="7" ry="3" ${s}/><path d="M5 8v8c0 1.7 3.1 3 7 3s7-1.3 7-3V8" ${s}/>`,
+    knife: `<path d="M5 19l6-6M11 13l7-9c1 3 0 7-3 10l-4-1z" ${s}/>`,
+    horse: `<path d="M7 20v-6l3-3V6l3-2 4 3-2 3 2 4v6" ${s}/>`,
+    vial: `<path d="M9 3h6M10 3v6l-4 8a2 2 0 0 0 1.8 3h8.4a2 2 0 0 0 1.8-3l-4-8V3" ${s}/><path d="M8 14h8" ${s}/>`,
+    doc: `<path d="M6 3h9l4 4v14H6V3z" ${s}/><path d="M9 11h6M9 15h6" ${s}/>`,
+    hazard: `<path d="M12 3l10 17H2L12 3z" ${s}/><path d="M12 9v5M12 17h.01" ${s}/>`
+  };
+  return `<svg class="boot-item-icon" viewBox="0 0 24 24" aria-hidden="true">${icons[iconKey] || icons.box}</svg>`;
+}
+
 function updateAssistStrip() {
   const strip = document.getElementById('assist-strip');
   if (!strip) return;
@@ -1061,9 +1326,11 @@ function updateAssistStrip() {
   }
 
   // 2. ANPR status
-  const badDocs = /EXPIRED|UNPAID/i.test(`${sc.anpr.tax} ${sc.anpr.mot}`);
+  const badDocs = isBadCivilianDocs(sc.anpr);
   const severePnc = ['BOLO_ALERT', 'CLONED_PLATE', 'STOLEN_MARKER'].includes(sc.anpr.status);
-  const noAuthNote = /no visitor authorization/i.test(sc.anpr.notes);
+  const noAuthNote = isNoAuthScenario(sc);
+  const modExempt = /EXEMPT_MOD/i.test(`${sc.anpr.tax} ${sc.anpr.mot}`);
+
   if (severePnc) {
     anprPill.className = 'assist-pill danger';
     anprPill.textContent = `ANPR: ${sc.anpr.status.replace(/_/g, ' ')}`;
@@ -1072,7 +1339,7 @@ function updateAssistStrip() {
     anprPill.textContent = badDocs ? 'ANPR: NO MOT/TAX' : 'ANPR: NO ACCESS';
   } else {
     anprPill.className = 'assist-pill ok';
-    anprPill.textContent = 'ANPR: CLEAN';
+    anprPill.textContent = modExempt ? 'ANPR: MOD EXEMPT ✓' : 'ANPR: CLEAN ✓';
   }
 
   // 3. Boot status
@@ -1081,29 +1348,64 @@ function updateAssistStrip() {
   const foundContraband = sc.bootItems.some(
     (item) => item.category === 'contraband' && STATE.inspectedBootIds.has(item.id)
   );
+  const foundUnauthorised = sc.bootItems.some(
+    (item) => item.category === 'unauthorised' && STATE.inspectedBootIds.has(item.id)
+  );
   if (foundContraband) {
     bootPill.className = 'assist-pill danger';
     bootPill.textContent = 'BOOT: CONTRABAND!';
+  } else if (foundUnauthorised) {
+    bootPill.className = 'assist-pill warn';
+    bootPill.textContent = 'BOOT: NO PASS GEAR';
   } else if (checkedCount >= totalBoot) {
     bootPill.className = 'assist-pill ok';
-    bootPill.textContent = 'BOOT: CLEAR';
+    bootPill.textContent = 'BOOT: CLEAR ✓';
   } else {
     bootPill.className = 'assist-pill warn';
     bootPill.textContent = `BOOT: ${checkedCount}/${totalBoot} TAP`;
   }
 
-  // Plain-English coach hint
+  // Plain-English coach hint (explains priority rule clearly)
   if (severePnc || sc.idCard.tampered || foundContraband) {
-    hintEl.textContent = 'Serious threat found! Tap DETAIN (red) to lock down the gate.';
+    if (badDocs || sc.idCard.expired) {
+      hintEl.textContent =
+        'Expired docs AND serious threat/crime! Crime beats paperwork → tap DETAIN (red).';
+    } else {
+      hintEl.textContent = 'Serious threat or contraband found! Tap DETAIN (red) to lock the gate.';
+    }
     document.getElementById('btn-detain')?.classList.add('suggested');
   } else if (checkedCount < totalBoot) {
-    hintEl.textContent = 'Tap BOOT above (or QUICK SCAN) to check the boot before deciding.';
-  } else if (sc.idCard.expired || badDocs || noAuthNote) {
-    hintEl.textContent = 'Paperwork/clearance issue, no major crime — tap DENY (amber).';
+    hintEl.textContent = 'Tap BOOT above (or QUICK SCAN) to inspect cargo before deciding.';
+  } else if (sc.idCard.expired || badDocs || noAuthNote || foundUnauthorised) {
+    hintEl.textContent = 'Paperwork / access issue only (no crime) — tap DENY (amber) to turn around.';
     document.getElementById('btn-deny')?.classList.add('suggested');
+  } else if (modExempt) {
+    hintEl.textContent = 'MOD plates are MOT-exempt ✓. All checks clear — tap ADMIT (green)!';
+    document.getElementById('btn-admit')?.classList.add('suggested');
   } else {
     hintEl.textContent = 'ID, ANPR & Boot are all clear — tap ADMIT (green) to raise the barrier!';
     document.getElementById('btn-admit')?.classList.add('suggested');
+  }
+}
+
+function updateAccessStrip(sc) {
+  const badge = document.getElementById('id-access-badge');
+  if (!badge) return;
+  if (!sc) {
+    badge.hidden = true;
+    return;
+  }
+  const text = sc.accessStatus || 'CHECK GATE MANIFEST';
+  badge.hidden = false;
+  if (/NONE|COUNTER-TERRORISM|WATCHLIST/i.test(text)) {
+    badge.className = 'access-strip font-mono danger';
+    badge.textContent = `ACCESS: ${text}`;
+  } else if (/UNLISTED|UNVERIFIED|NO AUTHORISATION|CHECK/i.test(text)) {
+    badge.className = 'access-strip font-mono warn';
+    badge.textContent = `ACCESS: ${text}`;
+  } else {
+    badge.className = 'access-strip font-mono ok';
+    badge.textContent = `ACCESS: ${text} ✓`;
   }
 }
 
@@ -1114,6 +1416,7 @@ function renderActiveCredential() {
 
   document.getElementById('id-driver-name').textContent = sc.driver.name;
   document.getElementById('id-driver-role').textContent = `${sc.driver.role} • ${sc.driver.serviceBranch}`;
+  updateAccessStrip(sc);
 
   const opts = {
     uvActive: STATE.uvLampOn,
@@ -1154,27 +1457,41 @@ function runANPRScan(sc) {
     plateEl.textContent = sc.vehicle.registration;
 
     const isAlert = sc.anpr.status !== 'CLEAN';
+    const severePnc = ['BOLO_ALERT', 'CLONED_PLATE', 'STOLEN_MARKER'].includes(sc.anpr.status);
     badge.textContent = sc.anpr.status.replace(/_/g, ' ');
     badge.className = `scan-badge ${isAlert ? 'flagged' : 'clean'}`;
+
+    const accessEl = document.getElementById('pnc-access');
+    if (accessEl) {
+      const accessStr = sc.accessStatus || 'CHECK MANIFEST';
+      accessEl.textContent = accessStr;
+      accessEl.className = `pnc-val ${
+        severePnc || /WATCHLIST|COUNTER-TERRORISM/i.test(accessStr)
+          ? 'danger'
+          : /NO AUTHORISATION|UNLISTED|UNVERIFIED|CHECK/i.test(accessStr)
+            ? 'warn'
+            : 'ok'
+      }`;
+    }
 
     document.getElementById('pnc-keeper').textContent = sc.vehicle.keeper;
     document.getElementById('pnc-vehicle').textContent = `${sc.vehicle.make} ${sc.vehicle.model}`;
     document.getElementById('pnc-colour').textContent = sc.vehicle.colour;
 
     const taxMotEl = document.getElementById('pnc-tax-mot');
-    taxMotEl.textContent = `TAX: ${sc.anpr.tax} / MOT: ${sc.anpr.mot}`;
-    const badDocs = /EXPIRED|UNPAID/i.test(`${sc.anpr.tax} ${sc.anpr.mot}`);
+    taxMotEl.textContent = `TAX: ${formatTaxMotText(sc.anpr.tax)}  •  MOT: ${formatTaxMotText(sc.anpr.mot)}`;
+    const badDocs = isBadCivilianDocs(sc.anpr);
     taxMotEl.className = `pnc-val ${badDocs ? 'danger' : 'ok'}`;
 
     const markersEl = document.getElementById('pnc-markers');
-    markersEl.textContent = `${sc.anpr.pncFlag} — ${sc.anpr.notes}`;
-    markersEl.className = `pnc-val ${isAlert ? 'danger' : 'ok'}`;
+    markersEl.textContent = `${formatPNCFlag(sc.anpr.pncFlag)} — ${sc.anpr.notes}`;
+    markersEl.className = `pnc-val ${severePnc ? 'danger' : isAlert || isNoAuthScenario(sc) ? 'warn' : 'ok'}`;
 
-    if (sc.anpr.status === 'BOLO_ALERT' || sc.anpr.status === 'CLONED_PLATE' || sc.anpr.status === 'STOLEN_MARKER') {
+    if (severePnc) {
       boloBanner.hidden = false;
-      document.getElementById('anpr-bolo-text').textContent = `${sc.anpr.pncFlag}: ${sc.anpr.notes}`;
+      document.getElementById('anpr-bolo-text').textContent = `${formatPNCFlag(sc.anpr.pncFlag)}: ${sc.anpr.notes}`;
       anprTab.classList.add('has-alert');
-    } else if (badDocs) {
+    } else if (badDocs || isNoAuthScenario(sc)) {
       anprTab.classList.add('has-alert');
     }
 
@@ -1222,6 +1539,13 @@ function revealBootItem(item, btn, sc, quiet = false) {
         postRadioMessage('CPL ROBERTSON', banter, true);
       }
     }
+  } else if (item.category === 'unauthorised') {
+    badge.textContent = 'NO PASS (DENY)';
+    if (!readout.classList.contains('contraband')) {
+      readout.className = 'boot-item-readout font-mono';
+    }
+    bootTab.classList.add('has-alert');
+    if (!alreadyChecked && !quiet) soundMgr.playANPRBeep(true);
   } else if (item.category === 'redHerring') {
     badge.textContent = 'OK (HARMLESS)';
     if (!readout.classList.contains('contraband')) {
@@ -1265,6 +1589,7 @@ function populateBootSearch(sc) {
     btn.style.height = `${item.h}%`;
     btn.dataset.itemId = item.id;
     btn.innerHTML = `
+      ${getBootIconSVG(item.icon)}
       <span class="boot-item-title">${item.label}</span>
       <span class="boot-item-badge">SWEEP / TAP</span>
     `;
@@ -1346,6 +1671,13 @@ function setupBootTorchCanvas() {
     }
 
     ctx.clearRect(0, 0, w, h);
+
+    if (
+      STATE.activeScenario &&
+      STATE.inspectedBootIds.size >= STATE.activeScenario.bootItems.length
+    ) {
+      return;
+    }
 
     // Shroud is slightly lighter when Easy Mode is on so you never lose track of the boot layout
     ctx.globalCompositeOperation = 'source-over';
@@ -1486,6 +1818,16 @@ function updateHUD() {
     Math.min(STATE.scenarioIndex + 1, SCENARIOS.length)
   ).padStart(2, '0')}/${SCENARIOS.length}`;
 
+  const streakEl = document.getElementById('hud-streak');
+  if (streakEl) {
+    if (STATE.streak >= 2) {
+      streakEl.hidden = false;
+      streakEl.textContent = `×${STATE.streak}`;
+    } else {
+      streakEl.hidden = true;
+    }
+  }
+
   for (let i = 1; i <= 5; i++) {
     const pip = document.getElementById(`strike-${i}`);
     if (pip) {
@@ -1495,11 +1837,70 @@ function updateHUD() {
   }
 }
 
+function advanceAfterDebrief() {
+  if (!STATE.waitingForDebriefDismiss) return;
+  STATE.waitingForDebriefDismiss = false;
+  clearTimeout(STATE.debriefAdvanceTimer);
+  STATE.debriefAdvanceTimer = null;
+
+  const feedbackEl = document.getElementById('verdict-feedback');
+  if (feedbackEl) feedbackEl.hidden = true;
+
+  qrfStrobeActive = false;
+  targetBlockerY = -0.32;
+  targetBarrierAngle = 0;
+  setTrafficSignal('RED');
+  document.getElementById('detain-banner').hidden = true;
+
+  if (STATE.strikes >= STATE.maxStrikes) {
+    showEndgameModal(false);
+    return;
+  }
+
+  STATE.scenarioIndex += 1;
+  dispatchNextScenario();
+}
+
+function explainVerdictOutcome(sc, chosenVerdict) {
+  const isCorrect = sc.verdict === chosenVerdict;
+  const modExempt = /EXEMPT_MOD/i.test(`${sc.anpr.tax} ${sc.anpr.mot}`);
+  const hasExpiredDocs = sc.idCard.expired || isBadCivilianDocs(sc.anpr);
+
+  if (isCorrect) {
+    return sc.reason;
+  }
+
+  if (chosenVerdict === 'DENY' && sc.verdict === 'ADMIT' && modExempt) {
+    return `Military vehicles on MOD plates (${sc.vehicle.registration}) are legally Crown-EXEMPT from civilian MOT & tax! Everything else was valid → ADMIT.`;
+  }
+  if (chosenVerdict === 'DENY' && sc.verdict === 'DETAIN' && hasExpiredDocs) {
+    return `Good spot on the expired MOT/pass — normally that's DENY, but Crime/Threat ALWAYS beats paperwork! This vehicle must be DETAINED so the suspect cannot flee.`;
+  }
+  if (chosenVerdict === 'DENY' && sc.verdict === 'DETAIN') {
+    return `Never turn a serious threat/crime away onto public roads! Expected DETAIN: ${sc.reason}`;
+  }
+  if (chosenVerdict === 'DETAIN' && sc.verdict === 'DENY') {
+    return `No arrestable crime here — just paperwork or access refusal. Expected DENY: ${sc.reason}`;
+  }
+  if (chosenVerdict === 'ADMIT' && sc.verdict === 'DENY') {
+    return `Missing clearance or expired/uninsured paperwork means NO entry. Expected DENY: ${sc.reason}`;
+  }
+  if (chosenVerdict === 'ADMIT' && sc.verdict === 'DETAIN') {
+    return `Critical threat missed! Expected DETAIN: ${sc.reason}`;
+  }
+  return `Expected ${sc.verdict}: ${sc.reason}`;
+}
+
 function dispatchNextScenario() {
   if (STATE.scenarioIndex >= SCENARIOS.length) {
     showEndgameModal(true);
     return;
   }
+
+  clearTimeout(STATE.debriefAdvanceTimer);
+  STATE.debriefAdvanceTimer = null;
+  STATE.waitingForDebriefDismiss = false;
+  document.getElementById('verdict-feedback').hidden = true;
 
   const sc = SCENARIOS[STATE.scenarioIndex];
   STATE.activeScenario = sc;
@@ -1518,6 +1919,7 @@ function dispatchNextScenario() {
   document.getElementById('detain-banner').hidden = true;
   setActionButtonsEnabled(false);
 
+  updateAccessStrip(null);
   document.getElementById('id-card-mount').innerHTML =
     '<div class="empty-state font-mono">VEHICLE APPROACHING BARRIER...</div>';
   document.getElementById('id-driver-name').textContent = 'Incoming Vehicle...';
@@ -1554,16 +1956,37 @@ function onVehicleHaltedAtBarrier() {
   setActionButtonsEnabled(true);
 }
 
-function showVerdictFeedback(isCorrect, verdict, reason) {
+function showVerdictFeedback(outcomeType, title, ptsText, explanation, eduFact) {
   const el = document.getElementById('verdict-feedback');
+  const titleEl = document.getElementById('verdict-title');
+  const ptsEl = document.getElementById('verdict-pts');
+  const bodyEl = document.getElementById('verdict-body');
+  const factEl = document.getElementById('verdict-fact');
+
   el.hidden = false;
-  el.className = `verdict-feedback font-mono ${isCorrect ? 'correct' : 'wrong'}`;
-  el.innerHTML = isCorrect
-    ? `✓ ${verdict} CORRECT (+100 PTS)<br><small>${reason}</small>`
-    : `✕ INCORRECT DECISION (STRIKE ${STATE.strikes}/${STATE.maxStrikes})<br><small>${reason}</small>`;
-  setTimeout(() => {
-    el.hidden = true;
-  }, 3100);
+  el.className = `verdict-feedback font-mono ${outcomeType}`;
+  titleEl.textContent = title;
+  ptsEl.textContent = ptsText;
+  bodyEl.textContent = explanation;
+  factEl.innerHTML = eduFact
+    ? `<strong>MPGS DRILL FACT:</strong> ${eduFact}`
+    : `<strong>MPGS RULE:</strong> Crime beats paperwork — DETAIN beats DENY.`;
+
+  const nextBtn = document.getElementById('btn-next-vehicle');
+  if (nextBtn) {
+    nextBtn.textContent =
+      STATE.strikes >= STATE.maxStrikes
+        ? 'VIEW SHIFT REPORT →'
+        : STATE.scenarioIndex + 1 >= SCENARIOS.length
+          ? 'FINISH SHIFT →'
+          : 'NEXT VEHICLE →';
+  }
+
+  STATE.waitingForDebriefDismiss = true;
+  clearTimeout(STATE.debriefAdvanceTimer);
+  STATE.debriefAdvanceTimer = setTimeout(() => {
+    advanceAfterDebrief();
+  }, 5600);
 }
 
 function handleVerdict(verdict) {
@@ -1576,13 +1999,33 @@ function handleVerdict(verdict) {
 
   const sc = STATE.activeScenario;
   const isCorrect = sc.verdict === verdict;
+  const hasExpiredDocs = sc.idCard.expired || isBadCivilianDocs(sc.anpr);
+  const isNearMiss = !isCorrect && STATE.easyMode && verdict === 'DENY' && sc.verdict === 'DETAIN' && hasExpiredDocs;
+
+  let outcomeType = 'correct';
+  let titleText = `✓ ${verdict} CORRECT`;
+  let ptsText = '+100 PTS';
 
   if (isCorrect) {
-    STATE.score += 100;
+    STATE.streak += 1;
+    const bonus = STATE.streak >= 2 ? Math.min(STATE.streak - 1, 3) * 25 : 0;
+    STATE.score += 100 + bonus;
+    ptsText = bonus > 0 ? `+${100 + bonus} (×${STATE.streak})` : '+100 PTS';
     soundMgr.playSuccessChime();
+  } else if (isNearMiss) {
+    outcomeType = 'warn';
+    titleText = '⚠ NEAR MISS — COACHING TIP';
+    ptsText = '+25 PTS • 0 STRIKE';
+    STATE.score += 25;
+    STATE.streak = 0;
+    soundMgr.playANPRBeep(true);
   } else {
+    outcomeType = 'wrong';
     STATE.strikes += 1;
+    STATE.streak = 0;
     STATE.score = Math.max(0, STATE.score - 50);
+    titleText = `✕ WRONG — STRIKE ${STATE.strikes}/${STATE.maxStrikes}`;
+    ptsText = '−50 PTS';
     soundMgr.playBuzzerWarning();
   }
 
@@ -1594,13 +2037,18 @@ function handleVerdict(verdict) {
         : sc.reactionDetain;
 
   postRadioMessage('CPL ROBERTSON', reactionText, !isCorrect || verdict === 'DETAIN');
-  showVerdictFeedback(isCorrect, verdict, sc.reason);
+  showVerdictFeedback(
+    outcomeType,
+    titleText,
+    ptsText,
+    explainVerdictOutcome(sc, verdict),
+    sc.eduFact
+  );
   updateHUD();
 
   if (STATE.strikes >= STATE.maxStrikes) {
     soundMgr.stopEngine();
     postRadioMessage('CPL ROBERTSON', ROBERTSON_BANTER.disciplinaryStrikes[2], true);
-    setTimeout(() => showEndgameModal(false), 2000);
     return;
   }
 
@@ -1611,6 +2059,7 @@ function handleVerdict(verdict) {
     soundMgr.playHydraulicBarrier();
 
     setTimeout(() => {
+      if (!STATE.activeVehicleGroup || STATE.vehiclePhase !== 'ADMITTING') return;
       soundMgr.playEngineApproach();
       vehicleTween.active = true;
       vehicleTween.progress = 0;
@@ -1618,10 +2067,11 @@ function handleVerdict(verdict) {
       vehicleTween.targetZ = 34.0;
       vehicleTween.duration = 2.6;
       vehicleTween.mode = 'EXIT_ADMIT';
-    }, 800);
+    }, 650);
   } else if (verdict === 'DENY') {
     STATE.vehiclePhase = 'DENYING';
     setTimeout(() => {
+      if (!STATE.activeVehicleGroup || STATE.vehiclePhase !== 'DENYING') return;
       soundMgr.playEngineApproach();
       vehicleTween.active = true;
       vehicleTween.progress = 0;
@@ -1629,7 +2079,7 @@ function handleVerdict(verdict) {
       vehicleTween.targetZ = -34.0;
       vehicleTween.duration = 2.5;
       vehicleTween.mode = 'EXIT_DENY';
-    }, 650);
+    }, 550);
   } else if (verdict === 'DETAIN') {
     STATE.vehiclePhase = 'DETAINING';
     targetBlockerY = 0.24; // Deploy hydraulic crash blocker
@@ -1637,27 +2087,25 @@ function handleVerdict(verdict) {
     document.getElementById('detain-banner').hidden = false;
     soundMgr.playDetainAlarm();
     soundMgr.stopEngine();
-
-    setTimeout(() => {
-      qrfStrobeActive = false;
-      targetBlockerY = -0.32;
-      document.getElementById('detain-banner').hidden = true;
-      STATE.scenarioIndex += 1;
-      dispatchNextScenario();
-    }, 2600);
   }
 }
 
 function showEndgameModal(completedShift) {
   const modal = document.getElementById('endgame-modal');
+  const rank =
+    STATE.score >= 1600
+      ? 'MPGS Guard Commander Commendation'
+      : STATE.score >= 1100
+        ? 'Competent Senior Sentry'
+        : 'Passable Cadet — Keep Drilling!';
   document.getElementById('endgame-title').textContent = completedShift
     ? 'SHIFT COMPLETE — DATR MELTON MOWBRAY'
     : 'RELIEVED OF POST — PROVOST MARSHAL REVIEW';
   document.getElementById('endgame-subtitle').textContent = completedShift
-    ? 'Outstanding vigilance on Main Gate Duty. Cpl Robertson has signed your guard logbook.'
+    ? `Assessment: ${rank}. Cpl Robertson has signed your guard logbook.`
     : `${STATE.maxStrikes} disciplinary strikes logged. Report to the Guard Commander for retraining.`;
   document.getElementById('endgame-score').textContent = String(STATE.score);
-  document.getElementById('endgame-cleared').textContent = `${STATE.scenarioIndex}/${SCENARIOS.length}`;
+  document.getElementById('endgame-cleared').textContent = `${Math.min(STATE.scenarioIndex, SCENARIOS.length)}/${SCENARIOS.length}`;
   document.getElementById('endgame-strikes').textContent = `${STATE.strikes}/${STATE.maxStrikes}`;
   modal.hidden = false;
 }
@@ -1710,7 +2158,7 @@ function setupControls() {
     STATE.maxStrikes = STATE.easyMode ? 5 : 3;
     easyBtn.classList.toggle('easy-on', STATE.easyMode);
     easyBtn.setAttribute('aria-pressed', String(STATE.easyMode));
-    easyBtn.textContent = STATE.easyMode ? 'EASY: ON' : 'HARD';
+    easyBtn.textContent = STATE.easyMode ? 'EASY' : 'HARD';
     updateHUD();
     updateAssistStrip();
     renderActiveCredential();
@@ -1769,14 +2217,14 @@ function setupControls() {
   canvasContainer.addEventListener('pointerup', endDrag);
   canvasContainer.addEventListener('pointercancel', endDrag);
 
-  // UV Lamp Switch (MOD Form 90 security check)
+  // UV Lamp Switch (works on all 3 UK credential types)
   const uvBtn = document.getElementById('btn-uv-toggle');
   uvBtn.addEventListener('click', () => {
     soundMgr.unlockAudio();
     soundMgr.playUHFClick();
     STATE.uvLampOn = !STATE.uvLampOn;
     uvBtn.setAttribute('aria-pressed', String(STATE.uvLampOn));
-    uvBtn.textContent = STATE.uvLampOn ? 'UV LAMP: ON' : 'UV LAMP: OFF';
+    uvBtn.textContent = STATE.uvLampOn ? 'UV: ON' : 'UV: OFF';
     renderActiveCredential();
   });
 
@@ -1795,6 +2243,34 @@ function setupControls() {
   document.getElementById('btn-deny').addEventListener('click', () => handleVerdict('DENY'));
   document.getElementById('btn-detain').addEventListener('click', () => handleVerdict('DETAIN'));
 
+  // Next Vehicle Button on Educational Debrief Card
+  document.getElementById('btn-next-vehicle')?.addEventListener('click', () => {
+    soundMgr.unlockAudio();
+    soundMgr.playUHFClick();
+    advanceAfterDebrief();
+  });
+
+  // Welcome / Gate Orders Rules Modal
+  const rulesModal = document.getElementById('rules-modal');
+  const closeRulesBtn = document.getElementById('btn-close-rules');
+  document.getElementById('btn-rules')?.addEventListener('click', () => {
+    soundMgr.unlockAudio();
+    soundMgr.playUHFClick();
+    if (closeRulesBtn) closeRulesBtn.textContent = 'RESUME DUTY';
+    if (rulesModal) rulesModal.hidden = false;
+  });
+  closeRulesBtn?.addEventListener('click', () => {
+    soundMgr.unlockAudio();
+    soundMgr.playUHFClick();
+    if (rulesModal) rulesModal.hidden = true;
+  });
+  rulesModal?.addEventListener('click', (e) => {
+    if (e.target === rulesModal) {
+      soundMgr.unlockAudio();
+      rulesModal.hidden = true;
+    }
+  });
+
   // Diagnostics Modal
   const diagModal = document.getElementById('diagnostics-modal');
   document.getElementById('btn-diagnostics').addEventListener('click', () => {
@@ -1812,6 +2288,7 @@ function setupControls() {
     document.getElementById('endgame-modal').hidden = true;
     STATE.scenarioIndex = 0;
     STATE.score = 0;
+    STATE.streak = 0;
     STATE.strikes = 0;
     STATE.simMinutes = 6 * 60;
     dispatchNextScenario();
@@ -1932,17 +2409,29 @@ function animate() {
       : 0;
   }
 
-  // 5. Vehicle movement tween
+  // 5. Vehicle movement tween + wheel rotation
   if (vehicleTween.active && STATE.activeVehicleGroup) {
     vehicleTween.progress += delta / vehicleTween.duration;
     const t = Math.min(1.0, vehicleTween.progress);
     const ease = 0.5 - Math.cos(t * Math.PI) / 2;
 
-    STATE.activeVehicleGroup.position.z = THREE.MathUtils.lerp(
+    const newZ = THREE.MathUtils.lerp(
       vehicleTween.startZ,
       vehicleTween.targetZ,
       ease
     );
+    const dz = newZ - STATE.lastVehicleZ;
+    STATE.lastVehicleZ = newZ;
+    STATE.activeVehicleGroup.position.z = newZ;
+
+    // Spin wheels proportionally to travel distance (approx radius 0.35m)
+    const wheels = STATE.activeVehicleGroup.userData.wheels;
+    if (wheels && wheels.length) {
+      const dRot = dz / 0.35;
+      for (const w of wheels) {
+        w.rotation.x += dRot;
+      }
+    }
 
     // Subtle diesel suspension vibration while moving
     STATE.activeVehicleGroup.position.y = Math.sin(elapsed * 28.0) * 0.008;
@@ -1957,8 +2446,11 @@ function animate() {
         soundMgr.stopEngine();
         targetBarrierAngle = 0;
         setTrafficSignal('RED');
-        STATE.scenarioIndex += 1;
-        setTimeout(() => dispatchNextScenario(), 700);
+        // Scenario advancement is driven by debrief card button / timer
+        if (!STATE.waitingForDebriefDismiss) {
+          STATE.scenarioIndex += 1;
+          setTimeout(() => dispatchNextScenario(), 400);
+        }
       }
     }
   } else if (STATE.activeVehicleGroup && STATE.vehiclePhase === 'STOPPED') {

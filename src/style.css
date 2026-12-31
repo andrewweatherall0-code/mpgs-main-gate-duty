@@ -226,31 +226,40 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 5px;
-  padding: 7px 8px;
+  gap: 4px;
+  padding: 7px 7px;
   pointer-events: none;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .hud-cluster {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   pointer-events: auto;
+  min-width: 0;
+}
+
+@media (max-width: 520px) {
+  .hud-hide-narrow {
+    display: none;
+  }
 }
 
 .tactical-pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 28px;
-  padding: 0 8px;
+  gap: 4px;
+  height: 27px;
+  padding: 0 7px;
   background: var(--hud-bg);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--panel-border);
   border-radius: 999px;
-  font-size: 0.67rem;
-  font-weight: 600;
+  font-size: 0.64rem;
+  font-weight: 700;
   color: var(--text-main);
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
   white-space: nowrap;
@@ -381,6 +390,42 @@ body.alert-state-red .alert-dot {
   justify-content: space-between;
   gap: 6px;
   pointer-events: none;
+}
+
+.viewport-bottom-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  pointer-events: auto;
+  min-width: 0;
+}
+
+.streak-chip {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(234, 179, 8, 0.25);
+  border: 1px solid rgba(250, 204, 21, 0.65);
+  color: #fde047;
+  font-size: 0.56rem;
+  font-weight: 800;
+}
+
+.diag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  border-radius: 7px;
+  background: rgba(9, 13, 18, 0.82);
+  border: 1px solid var(--panel-border);
+  font-size: 0.58rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  cursor: pointer;
+}
+
+.diag-chip:active {
+  transform: scale(0.94);
 }
 
 .scenario-chip {
@@ -670,11 +715,14 @@ body.alert-state-red .alert-dot {
 }
 
 .driver-role-line {
-  font-size: 0.6rem;
+  font-size: 0.58rem;
   color: var(--mod-sage);
-  white-space: nowrap;
+  line-height: 1.2;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .tool-chip {
@@ -781,8 +829,10 @@ body.alert-state-red .alert-dot {
   border: 1px solid #94a3b8;
 }
 
-.mod90-card.uv-active {
-  filter: hue-rotate(225deg) brightness(0.84) contrast(1.2);
+.mod90-card.uv-active,
+.dvla-card.uv-active,
+.visitor-pass-card.uv-active {
+  filter: hue-rotate(220deg) brightness(0.84) contrast(1.22);
 }
 
 .uv-overlay-layer {
@@ -797,7 +847,9 @@ body.alert-state-red .alert-dot {
   transition: opacity 200ms ease;
 }
 
-.mod90-card.uv-active .uv-overlay-layer {
+.mod90-card.uv-active .uv-overlay-layer,
+.dvla-card.uv-active .uv-overlay-layer,
+.visitor-pass-card.uv-active .uv-overlay-layer {
   opacity: 1;
 }
 
@@ -1505,15 +1557,28 @@ body.alert-state-red .alert-dot {
   background: rgba(12, 74, 110, 0.72);
 }
 
+.boot-item-node.inspected.cat-unauthorised {
+  border-color: var(--signal-amber);
+  background: rgba(120, 53, 15, 0.85);
+  box-shadow: 0 0 12px rgba(234, 179, 8, 0.5);
+}
+
 .boot-item-node.inspected.cat-contraband {
   border-color: var(--signal-red);
   background: rgba(127, 29, 29, 0.85);
   box-shadow: 0 0 14px rgba(239, 68, 68, 0.65);
 }
 
+.boot-item-icon {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  opacity: 0.92;
+}
+
 .boot-item-title {
   font-family: var(--font-mono);
-  font-size: 0.58rem;
+  font-size: 0.56rem;
   font-weight: 700;
   line-height: 1.15;
 }
@@ -1839,32 +1904,231 @@ body.alert-state-red .alert-dot {
   border: 1px solid #f87171;
 }
 
-/* Verdict Feedback Pill */
+/* Educational Gate Debrief Card */
 .verdict-feedback {
   position: fixed;
-  top: 48%;
+  top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  z-index: 40;
-  padding: 10px 16px;
-  border-radius: 10px;
-  font-size: 0.76rem;
-  font-weight: 700;
-  text-align: center;
-  max-width: 88vw;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7);
+  z-index: 45;
+  width: min(92vw, 390px);
+  padding: 13px 15px;
+  border-radius: 12px;
+  font-size: 0.72rem;
+  line-height: 1.38;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.82);
+  backdrop-filter: blur(12px);
 }
 
 .verdict-feedback.correct {
-  background: rgba(20, 83, 45, 0.96);
+  background: rgba(14, 48, 30, 0.97);
   border: 1.5px solid #4ade80;
-  color: #dcfce7;
+  color: #ecfdf5;
+}
+
+.verdict-feedback.warn {
+  background: rgba(68, 43, 8, 0.97);
+  border: 1.5px solid #facc15;
+  color: #fef9c3;
 }
 
 .verdict-feedback.wrong {
-  background: rgba(127, 29, 29, 0.96);
+  background: rgba(82, 18, 22, 0.97);
   border: 1.5px solid #f87171;
   color: #fee2e2;
+}
+
+.verdict-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+}
+
+.verdict-pts {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.35);
+  font-size: 0.66rem;
+  white-space: nowrap;
+}
+
+.verdict-body {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  line-height: 1.38;
+  color: rgba(255, 255, 255, 0.94);
+}
+
+.verdict-fact {
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.28);
+  border-left: 3px solid #38bdf8;
+  font-family: var(--font-sans);
+  font-size: 0.68rem;
+  line-height: 1.36;
+  color: #e0f2fe;
+}
+
+.verdict-fact strong {
+  color: #7dd3fc;
+}
+
+.btn-next-vehicle {
+  margin-top: 2px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.btn-next-vehicle:active {
+  transform: scale(0.97);
+  background: rgba(255, 255, 255, 0.24);
+}
+
+/* ID Toolbar Date & Base Access Strip */
+.id-toolbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.today-chip {
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #e2e8f0;
+  font-size: 0.56rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.access-strip {
+  flex-shrink: 0;
+  padding: 3px 7px;
+  border-radius: 5px;
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.access-strip.ok {
+  background: rgba(20, 83, 45, 0.5);
+  border: 1px solid rgba(74, 222, 128, 0.45);
+  color: #bbf7d0;
+}
+
+.access-strip.warn {
+  background: rgba(113, 63, 18, 0.55);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: #fef08a;
+}
+
+.access-strip.danger {
+  background: rgba(127, 29, 29, 0.65);
+  border: 1px solid rgba(248, 113, 113, 0.65);
+  color: #fecaca;
+}
+
+/* Welcome / Gate Orders Rules Modal */
+.rules-card {
+  max-width: 400px;
+}
+
+.rules-body {
+  gap: 9px;
+}
+
+.rules-intro {
+  font-family: var(--font-sans);
+  font-size: 0.76rem;
+  color: #e2e8f0;
+  line-height: 1.38;
+}
+
+.rules-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rule-row {
+  display: grid;
+  grid-template-columns: 62px 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  line-height: 1.3;
+  color: #f8fafc;
+}
+
+.rule-admit {
+  background: rgba(20, 83, 45, 0.55);
+  border: 1px solid rgba(74, 222, 128, 0.5);
+}
+
+.rule-deny {
+  background: rgba(113, 63, 18, 0.55);
+  border: 1px solid rgba(250, 204, 21, 0.5);
+}
+
+.rule-detain {
+  background: rgba(127, 29, 29, 0.6);
+  border: 1px solid rgba(248, 113, 113, 0.55);
+}
+
+.rule-badge {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 800;
+  text-align: center;
+  padding: 3px 4px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.rules-tips {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  font-family: var(--font-sans);
+  font-size: 0.68rem;
+  line-height: 1.45;
+  color: #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.rules-tips code {
+  font-family: var(--font-mono);
+  color: #fde047;
+  background: rgba(255, 255, 255, 0.08);
+  padding: 0 4px;
+  border-radius: 3px;
 }
 
 /* Modals */
@@ -1998,10 +2262,22 @@ body.alert-state-red .alert-dot {
    RESPONSIVE: SAMSUNG GALAXY FOLD COVER (<380px) & UNFOLDED INNER (>=680px)
    ========================================================================== */
 @media (max-width: 379px) {
+  .hud-layer {
+    gap: 3px;
+    padding: 5px 5px;
+  }
   .tactical-pill {
-    height: 25px;
-    padding: 0 6px;
-    font-size: 0.58rem;
+    height: 24px;
+    padding: 0 5px;
+    font-size: 0.54rem;
+    gap: 3px;
+  }
+  .today-chip {
+    display: none;
+  }
+  .diag-chip {
+    padding: 3px 5px;
+    font-size: 0.52rem;
   }
   .cam-tab {
     padding: 3px 6px;
