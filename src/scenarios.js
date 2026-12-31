@@ -1024,3 +1024,337 @@ export const ROBERTSON_BANTER = {
     'Well spotted in the boot! Keep your hand near the DETAIN switch if this looks hostile.'
   ]
 };
+
+/* ============================================================================
+ * INTERROGATION DIALOGUE & GATE RUNNER FLAGS (Hydrated onto all 16 Scenarios)
+ * ============================================================================ */
+
+const RUNNER_IDS = new Set(['SCN-006', 'SCN-010', 'SCN-012', 'SCN-016']);
+
+const SCENARIO_DIALOGUE = {
+  'SCN-001': {
+    purpose: 'Morning, mate — just back from the tracking field with Canine Squadron. MOD plates, so REME handles our inspections.',
+    cargo: 'Just two jute bite sleeves, empty dog crate, muddy wellies and a thermos of Earl Grey.',
+    liesPurpose: false,
+    liesCargo: false,
+    voicePitch: 0.94
+  },
+  'SCN-002': {
+    purpose: 'Morning! Gareth from Belvoir Forge. Pre-booked delivery for WO2 Halstead at the Farrier Forge.',
+    cargo: 'Forty steel horseshoes, capped propane tanks for the forge, and a warm bag of Melton pork pies for the guardroom.',
+    liesPurpose: false,
+    liesCargo: false,
+    voicePitch: 1.02
+  },
+  'SCN-003': {
+    purpose: 'Er, drainage job on the perimeter trench… look mate, the MOT ran out in July and the boss promised he sorted the insurance yesterday.',
+    cargo: 'Just jetting hose reels, hi-vis coats, PVC couplings and a trenching spade.',
+    liesPurpose: false,
+    liesCargo: false,
+    voicePitch: 0.88
+  },
+  'SCN-004': {
+    purpose: 'Midland Equine Pellets — I am on today’s Equine Wing manifest, pass is totally fine, just a bit damp from the rain.',
+    cargo: 'Nothing special in the trailer, mate. Strictly barley grass horse feed pallets. No need to open the sacks.',
+    liesPurpose: true,
+    liesCargo: true,
+    voicePitch: 0.96
+  },
+  'SCN-005': {
+    purpose: 'Good morning, sentry. Major Ross, Senior Vet — heading straight into theatre at the Veterinary Hospital.',
+    cargo: 'Sealed MoD surgical flight case, equine heart monitor, navy wellies and travel sweets.',
+    liesPurpose: false,
+    liesCargo: false,
+    voicePitch: 1.24
+  },
+  'SCN-006': {
+    purpose: 'Routine night grounds check, pal. Clean record, never had a spot of bother with the police.',
+    cargo: 'Just my normal garden saws and trimming kit. Nothing nicked, I swear.',
+    liesPurpose: true,
+    liesCargo: true,
+    voicePitch: 0.86
+  },
+  'SCN-007': {
+    purpose: 'Captain Yardley, King’s Troop RHA. Coming up from Woolwich on our regular movement order for the Remount Lines.',
+    cargo: 'Two ceremonial black chargers settled with hay nets, tack brasses, hoof pick and blankets.',
+    liesPurpose: false,
+    liesCargo: false,
+    voicePitch: 0.98
+  },
+  'SCN-008': {
+    purpose: 'Arthur from Agri-Vet Direct. Pre-notified delivery for Capt Harrington at the Vet Clinic receiving bay.',
+    cargo: 'Every single coolbox is pharmacy-sealed and counter-signed — only routine tetanus vaccines in the boot.',
+    liesPurpose: false,
+    liesCargo: true,
+    voicePitch: 1.05
+  },
+  'SCN-009': {
+    purpose: 'Oh no… left my new MOD90 renewal chit on my locker at North Luffenham, Corporal! Any chance you can wave me in?',
+    cargo: 'Muddy rugby kit, K9 agility harness, four energy drinks and unpolished boots.',
+    liesPurpose: false,
+    liesCargo: false,
+    voicePitch: 1.08
+  },
+  'SCN-010': {
+    purpose: 'Kennel washdown contract for Blocks 1 to 4. Drove this exact van straight from our Leicester yard an hour ago.',
+    cargo: 'Just Virkon disinfectant drums and my pressure washer. Definitely no false floor under them.',
+    liesPurpose: true,
+    liesCargo: true,
+    voicePitch: 0.90
+  },
+  'SCN-011': {
+    purpose: 'Morning, sentry! Regimental Sergeant Major Bennett — smart check, please, I have a parade briefing.',
+    cargo: 'Pace stick, bull-shined ammo boots, Pamphlet 18 drill manual and Yorkshire Tea.',
+    liesPurpose: false,
+    liesCargo: false,
+    voicePitch: 1.22
+  },
+  'SCN-012': {
+    purpose: 'It is my cousin’s Fiesta, mate — borrowed it for the night shift. Definitely not reported stolen!',
+    cargo: 'Just my PCS trousers, green beret and an iron for room inspection.',
+    liesPurpose: true,
+    liesCargo: true,
+    voicePitch: 1.06
+  },
+  'SCN-013': {
+    purpose: 'Emergency call-out for the kennel boiler in Building 42 — the pups are freezing. Work order is logged with HQ.',
+    cargo: 'Pipe benders, pressure-test nitrogen bottle, Fluke analyser and a wedge of Long Clawson Stilton.',
+    liesPurpose: false,
+    liesCargo: false,
+    voicePitch: 0.85
+  },
+  'SCN-014': {
+    purpose: 'Good evening. Tariq Al-Mansoor, Allied Exchange Liaison attending Lt Col Vane’s equestrian programme.',
+    cargo: 'Diplomatic luggage, presentation cavalry saddle, boxed dates, and a declared blunt ceremonial dress sword.',
+    liesPurpose: false,
+    liesCargo: false,
+    voicePitch: 0.97
+  },
+  'SCN-015': {
+    purpose: 'I am an investigative journalist exercising my taxpayer right of entry under the Freedom of Information Act!',
+    cargo: 'Only press paperwork, a dash-mount camera and a boom mic — nothing illegal on a public road!',
+    liesPurpose: false,
+    liesCargo: false,
+    voicePitch: 1.00
+  },
+  'SCN-016': {
+    purpose: 'Captain Sterling, late-night fuel-farm inspection. Stop stalling and lift that barrier immediately!',
+    cargo: 'Empty survey crates only. I refuse to open the rear load bed — stand aside!',
+    liesPurpose: true,
+    liesCargo: true,
+    voicePitch: 0.82
+  }
+};
+
+SCENARIOS.forEach((sc) => {
+  sc.isRunner = RUNNER_IDS.has(sc.id);
+  sc.dialogue = SCENARIO_DIALOGUE[sc.id] || {
+    purpose: 'Routine gate entry request, sentry.',
+    cargo: 'Standard tools and equipment in the boot.',
+    liesPurpose: false,
+    liesCargo: false,
+    voicePitch: 1.0
+  };
+});
+
+/* ============================================================================
+ * CAREER RANKS & ENDLESS PROCEDURAL SHIFT GENERATOR
+ * ============================================================================ */
+
+export const MPGS_RANKS = [
+  { code: 'Pte', title: 'MPGS Private', minXP: 0 },
+  { code: 'LCpl', title: 'Lance Corporal', minXP: 500 },
+  { code: 'Cpl', title: 'Gate Corporal', minXP: 1200 },
+  { code: 'Sgt', title: 'Provost Sergeant', minXP: 2200 },
+  { code: 'WO2', title: 'Company Sgt Major', minXP: 3500 }
+];
+
+const PROC_FIRST = ['Liam', 'Hannah', 'Owen', 'Sarah', 'Ben', 'Kate', 'Nathan', 'Emma', 'Dan', 'Laura', 'Paul', 'Ravi', 'Alex', 'Toby'];
+const PROC_LAST = ['Barker', 'Hughes', 'Patel', 'Graham', 'Fletcher', 'Morris', 'Davies', 'Clarke', 'Taylor', 'Reid', 'Walsh', 'Knight'];
+const PROC_PAINTS = [
+  { name: 'Frozen White', hex: '#eef3f8' },
+  { name: 'Reflex Silver', hex: '#aeb8c4' },
+  { name: 'Deep Blue', hex: '#1d4ed8' },
+  { name: 'Slate Grey', hex: '#475569' },
+  { name: 'Signal Red', hex: '#b91c1c' },
+  { name: 'Forest Green', hex: '#3f5342' }
+];
+const PROC_EDU_FACTS = [
+  'British Armed Forces vehicles bearing MOD plates (like KD/KK) are Crown-exempt from civilian DVSA MOTs and road tax.',
+  'Always compare card expiry dates against the simulated duty date (14 NOV 2024) before raising the barrier.',
+  'Priority Rule: If an expired MOT or pass appears alongside a crime, forgery, or BOLO alert, always DETAIN.',
+  'Under the Freedom of Information Act, civilians may request documents — never physical access onto MoD sites.',
+  'Unsealed controlled veterinary drugs (like Ketamine) without a counter-signed requisition must be detained immediately.',
+  'Cloned plates show location conflicts on the Police National Computer — secure the lane and alert the Guard Commander.'
+];
+
+function pick(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function makePlate(isMod) {
+  const letters = 'ABCDEFGHJKLMNPRSTUVWXY';
+  const rChar = () => letters[Math.floor(Math.random() * letters.length)];
+  const rDigit = () => Math.floor(Math.random() * 10);
+  if (isMod) {
+    return `K${pick(['D', 'K', 'G'])} ${rDigit()}${rDigit()} ${rChar()}${rChar()}`;
+  }
+  const yr = pick(['16', '18', '19', '20', '21', '22', '23', '68', '70', '71']);
+  return `${rChar()}${rChar()}${yr} ${rChar()}${rChar()}${rChar()}`;
+}
+
+export function generateProceduralScenario(seqNum = 1) {
+  const shiftCycle = ['DAY', 'NIGHT', 'HIGH_ALERT'];
+  const shiftKey = shiftCycle[Math.floor((seqNum - 1) / 4) % shiftCycle.length];
+
+  const roll = Math.random();
+  const verdict = roll < 0.36 ? 'ADMIT' : roll < 0.66 ? 'DENY' : 'DETAIN';
+
+  const first = pick(PROC_FIRST);
+  const last = pick(PROC_LAST);
+  const fullName = `${first} ${last}`;
+  const isHorseRig = Math.random() < 0.18;
+  const isMilitary = !isHorseRig && Math.random() < 0.38;
+  const paint = pick(PROC_PAINTS);
+
+  const modelKey = isHorseRig
+    ? 'horsebox'
+    : isMilitary
+      ? 'landRover'
+      : pick(['ravcVan', 'civilianSuv', 'ravcVan', 'civilianSuv']);
+  const towModelKey = isHorseRig ? (Math.random() < 0.5 ? 'landRover' : 'civilianSuv') : undefined;
+  const isModPlate = (modelKey === 'landRover' || towModelKey === 'landRover') && Math.random() < 0.7;
+  const reg = makePlate(isModPlate);
+
+  const vehMakeModel = isHorseRig
+    ? { make: towModelKey === 'landRover' ? 'MOD 4x4 & Trailer' : '4x4 & Horsebox', model: 'Towed Twin-Axle Trailer' }
+    : modelKey === 'landRover'
+      ? { make: 'MOD Utility', model: '4x4 Defender Spec' }
+      : modelKey === 'ravcVan'
+        ? { make: 'Commercial', model: 'Transit Panel Van' }
+        : { make: 'Civilian SUV', model: 'Estate 2.0 AWD' };
+
+  const cardType = isMilitary ? 'MOD90' : Math.random() < 0.5 ? 'UK_LICENCE' : 'VISITOR_PASS';
+  const expired = verdict === 'DENY' && Math.random() < 0.55;
+  const badDocs = verdict === 'DENY' && !expired;
+  const isTampered = verdict === 'DETAIN' && Math.random() < 0.4;
+  const isBolo = verdict === 'DETAIN' && !isTampered && Math.random() < 0.55;
+  const isContraband = verdict === 'DETAIN' && (!isTampered && !isBolo ? true : Math.random() < 0.75);
+  const isRunner = verdict === 'DETAIN' && Math.random() < 0.55;
+
+  const pncFlag = isBolo
+    ? pick(['WARRANT_OUTSTANDING', 'CLONED_REGISTRATION_WARNING', 'STOLEN_VEHICLE_CIRCULATION', 'PNC_COUNTER_TERRORISM_ALERT'])
+    : badDocs
+      ? 'PNC_VEHICLE_NO_INSURANCE'
+      : 'NONE';
+  const anprStatus = isBolo
+    ? pncFlag === 'CLONED_REGISTRATION_WARNING'
+      ? 'CLONED_PLATE'
+      : pncFlag === 'STOLEN_VEHICLE_CIRCULATION'
+        ? 'STOLEN_MARKER'
+        : 'BOLO_ALERT'
+    : badDocs
+      ? 'FLAGGED'
+      : 'CLEAN';
+
+  const bootItems = [
+    { id: 'b1', x: 14, y: 20, w: 34, h: 28, label: isHorseRig ? 'Hay & Tack Kit' : 'Tool Roll', detail: 'Routine equipment logged on manifest.', category: 'legit', icon: isHorseRig ? 'horse' : 'tools' },
+    { id: 'b2', x: 54, y: 20, w: 32, h: 26, label: 'Melton Pork Pies', detail: 'Warm bakery bag for the break room.', category: 'redHerring', icon: 'pie' },
+    { id: 'b3', x: 16, y: 58, w: 30, h: 24, label: 'Muddy Wellies', detail: 'Standard farm/field boots.', category: 'redHerring', icon: 'boots' },
+    isContraband
+      ? pick([
+          { id: 'b4', x: 54, y: 56, w: 34, h: 28, label: 'HIDDEN UAV DRONE', detail: 'CONTRABAND: Unauthorised reconnaissance drone concealed in load bed!', category: 'contraband', icon: 'drone' },
+          { id: 'b4', x: 54, y: 56, w: 34, h: 28, label: 'UNSEALED KETAMINE', detail: 'CONTRABAND: Schedule 2 controlled drug vials with no transit chit!', category: 'contraband', icon: 'vial' },
+          { id: 'b4', x: 54, y: 56, w: 34, h: 28, label: 'CONCEALED KNIFE', detail: 'CONTRABAND: Fixed-blade hunting knife hidden beneath false panel!', category: 'contraband', icon: 'knife' }
+        ])
+      : { id: 'b4', x: 54, y: 58, w: 32, h: 24, label: 'Sealed Supplies', detail: 'Intact MoD tamper seal matching consignment chit.', category: 'legit', icon: 'box' }
+  ];
+
+  const accessStatus = verdict === 'DETAIN'
+    ? (isBolo ? 'NONE — PNC WATCHLIST ALERT' : 'UNVERIFIED CALLER — CHECK THOROUGHLY')
+    : verdict === 'DENY'
+      ? (badDocs ? 'CONTRACTOR LISTED — CHECK VEHICLE DOCS' : 'EXPIRED CREDENTIALS — NO ENTRY')
+      : (isMilitary ? 'MILITARY STAFF (DATR)' : 'PRE-BOOKED VISITOR / DELIVERY PASS');
+
+  const reason = verdict === 'ADMIT'
+    ? 'Valid ID, clean ANPR check, safe authorised cargo.'
+    : verdict === 'DENY'
+      ? (expired ? 'ID/Pass is expired past 14 NOV 2024. No crime — deny barrier entry.' : 'Expired MOT/tax or missing insurance on civilian vehicle. Turn around.')
+      : (isTampered ? 'Forged/altered credential detected! Lock down lane.' : isBolo ? 'Active PNC watchlist/crime marker — DETAIN immediately.' : 'Prohibited contraband concealed in boot compartment — DETAIN.');
+
+  return {
+    id: `END-${String(seqNum).padStart(3, '0')}`,
+    shiftKey,
+    modelKey,
+    towModelKey,
+    paintHex: towModelKey === 'landRover' ? undefined : paint.hex,
+    isRunner,
+    driver: {
+      name: fullName,
+      surname: last.toUpperCase(),
+      firstNames: first.toUpperCase(),
+      dob: '14.05.1984',
+      birthPlace: 'LEICESTER, UK',
+      issueDate: '12.03.2020',
+      address: '22 BURTON ST, MELTON MOWBRAY, LE13 1AF',
+      role: isMilitary ? 'DATR Support Specialist' : 'Visiting Contractor',
+      serviceBranch: isMilitary ? 'Royal Army Veterinary Corps' : 'East Midlands Logistics',
+      bloodGroup: pick(['O POS', 'A POS', 'B POS', 'O NEG'])
+    },
+    vehicle: {
+      make: vehMakeModel.make,
+      model: vehMakeModel.model,
+      colour: towModelKey === 'landRover' ? 'NATO Green / White Trailer' : paint.name,
+      registration: reg,
+      keeper: isMilitary ? 'MOD — DATR POOL' : `${last.toUpperCase()} SERVICES LTD`
+    },
+    idCard: {
+      type: cardType,
+      number: cardType === 'MOD90' ? `${25000000 + Math.floor(Math.random() * 999999)}` : cardType === 'VISITOR_PASS' ? `VP-2024-${1000 + seqNum}` : `${last.slice(0, 5).toUpperCase()}845142${first[0]}B9KL`,
+      rank: isMilitary ? pick(['Pte', 'LCpl', 'Cpl', 'Sgt']) : undefined,
+      company: cardType === 'VISITOR_PASS' ? 'East Midlands Logistics' : undefined,
+      nameOnCard: cardType === 'MOD90' ? `${first[0]} ${last.toUpperCase()}` : fullName,
+      escortOfficer: cardType === 'VISITOR_PASS' ? (isTampered ? 'UNVERIFIED SIGNATURE' : 'WO2 M. HALSTEAD (RAVC)') : undefined,
+      zones: cardType === 'VISITOR_PASS' ? (isTampered ? 'ALL ZONES (ALTERED)' : 'STABLES / RECEIVING BAY') : undefined,
+      expiryDate: expired ? '12/06/2023' : '18/09/2027',
+      tampered: isTampered,
+      expired,
+      tamperNote: isTampered ? 'Missing UV security stamp — tampered card!' : undefined
+    },
+    anpr: {
+      status: anprStatus,
+      mot: isModPlate ? 'EXEMPT_MOD' : badDocs ? 'EXPIRED' : 'VALID',
+      tax: isModPlate ? 'EXEMPT_MOD' : badDocs ? 'EXPIRED' : 'VALID',
+      pncFlag,
+      notes: isBolo ? 'Immediate detention requested by Leicestershire Police PNC.' : badDocs ? 'Civilian motor docs expired / no insurance.' : 'Logged on daily DATR gate sheet.'
+    },
+    bootContents: bootItems.map((b) => b.label),
+    bootItems,
+    verdict,
+    accessStatus,
+    eduFact: PROC_EDU_FACTS[seqNum % PROC_EDU_FACTS.length],
+    reason,
+    dialogue: {
+      purpose: verdict === 'DETAIN' && (isTampered || isBolo)
+        ? 'I am pre-cleared with Station HQ, mate. Don’t bother checking the terminal — just open the gate.'
+        : verdict === 'DENY' && expired
+          ? 'Ah… I didn’t realise my pass expired last year. Can’t you just let me pop in for five minutes?'
+          : verdict === 'DENY'
+            ? 'Thought the fleet manager renewed the MOT and tax yesterday. Honest mistake!'
+            : 'Morning sentry — routine visit for the Remount Lines, all papers ready.',
+      cargo: isContraband
+        ? 'Nothing unusual in the back, mate. Strictly routine kit and pork pies — no need to search.'
+        : 'Just standard tools, muddy wellies and a bag of pork pies.',
+      liesPurpose: verdict === 'DETAIN' && (isTampered || isBolo),
+      liesCargo: isContraband,
+      voicePitch: 0.88 + Math.random() * 0.28
+    },
+    radioPrompt: isHorseRig
+      ? `4x4 towing a horse trailer on approach — ${fullName}. Check the pass and inspect the load.`
+      : `${vehMakeModel.make} approaching gate — ${fullName}. Run standard checks.`,
+    reactionAdmit: verdict === 'ADMIT' ? 'Clean check, sentry. Gate open!' : 'HOLD ON — you let a problem vehicle straight through!',
+    reactionDeny: verdict === 'DENY' ? 'Solid drill. Turn them round onto the bypass.' : verdict === 'ADMIT' ? 'Why turn away a cleared vehicle?' : 'DO NOT let them leave! We needed to DETAIN that vehicle!',
+    reactionDetain: verdict === 'DETAIN' ? 'Good catch! QRF notified — secure the lane!' : 'Stand down! No grounds for arrest here.'
+  };
+}
+

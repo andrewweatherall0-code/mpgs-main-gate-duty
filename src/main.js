@@ -17,7 +17,14 @@
 import * as THREE from 'three';
 import { DATRAssetLoader } from './assetLoader.js';
 import { RainSystem, PostprocessingManager, SoundManager } from './effectsAndAudio.js';
-import { SCENARIOS, SHIFTS, ROBERTSON_BANTER, DUTY_DATE_LABEL } from './scenarios.js';
+import {
+  SCENARIOS,
+  SHIFTS,
+  ROBERTSON_BANTER,
+  DUTY_DATE_LABEL,
+  MPGS_RANKS,
+  generateProceduralScenario
+} from './scenarios.js';
 import {
   renderMOD90,
   renderDrivingLicence,
@@ -26,30 +33,83 @@ import {
 } from './idCards.js';
 
 /* ==========================================================================
- * 1. GAME STATE & CAMERA PRESETS
+ * 1. GAME STATE, CAREER PERSISTENCE & CAMERA PRESETS
  * ========================================================================== */
 
+const CAREER_STORAGE_KEY = 'mpgs_datr_career_v1';
+
+function loadCareer() {
+  try {
+    const raw = localStorage.getItem(CAREER_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        xp: Math.max(0, Number(parsed.xp) || 0),
+        bestScore: Math.max(0, Number(parsed.bestScore) || 0)
+      };
+    }
+  } catch {
+    // Ignore storage restriction
+  }
+  return { xp: 0, bestScore: 0 };
+}
+
+function saveCareer(career) {
+  try {
+    localStorage.setItem(CAREER_STORAGE_KEY, JSON.stringify(career));
+  } catch {
+    // Ignore storage restriction
+  }
+}
+
+function getRankForXP(xp) {
+  let current = MPGS_RANKS[0];
+  for (const r of MPGS_RANKS) {
+    if (xp >= r.minXP) current = r;
+  }
+  return current;
+}
+
+function triggerHaptic(pattern = 18) {
+  try {
+    navigator.vibrate?.(pattern);
+  } catch {
+    // Not supported on desktop/iOS
+  }
+}
+
 const STATE = {
+  gameMode: 'CAMPAIGN', // 'CAMPAIGN' | 'ENDLESS'
   scenarioIndex: 0,
   score: 0,
   streak: 0,
   strikes: 0,
   maxStrikes: 5,
   easyMode: true,
+  career: loadCareer(),
   activeShift: SHIFTS.DAY,
   activeScenario: null,
   activeTab: 'id',
   activeCamera: 'GATE',
   uvLampOn: false,
+  cardFlipped: false,
+  askedPurpose: false,
+  askedCargo: false,
+  lieBonusAwarded: false,
+  anprDone: false,
   focusBoostUntil: 0,
   isProcessingDecision: false,
   vehicleReady: false,
-  vehiclePhase: 'IDLE', // 'APPROACHING' | 'STOPPED' | 'ADMITTING' | 'DENYING' | 'DETAINING'
+  vehiclePhase: 'IDLE', // 'APPROACHING' | 'STOPPED' | 'RUNNER' | 'ADMITTING' | 'DENYING' | 'DETAINING'
   activeVehicleGroup: null,
   inspectedBootIds: new Set(),
   simMinutes: 6 * 60, // Starts 06:00
   debriefAdvanceTimer: null,
   waitingForDebriefDismiss: false,
+  runnerTimerId: null,
+  runnerActive: false,
+  runnerDeadline: 0,
+  runnerDurationMs: 2600,
   lastVehicleZ: -34.0,
   kettle: {
     state: 'IDLE', // 'IDLE' | 'BOILING' | 'COOLDOWN'
@@ -137,6 +197,8 @@ let trafficRedLight = null;
 let trafficGreenLight = null;
 let qrfStrobeLight = null;
 let qrfStrobeActive = false;
+let canopyBeaconMat = null;
+let canopyBeaconLight = null;
 let grassBladeShaderUniforms = null;
 const cctvHeads = [];
 const animMixers = [];
@@ -682,6 +744,29 @@ async function buildWorldEnvironment() {
   signBack.position.set(-0.4, 4.85, -3.52);
   worldGroup.add(signBack);
 
+  // Canopy Security Alert Beacon (pulsing amber in BIKINI AMBER, red strobe in BIKINI RED)
+  const beaconBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.18, 0.22, 0.14, 14),
+    new THREE.MeshStandardMaterial({ color: 0x1e242b, roughness: 0.4, metalness: 0.75 })
+  );
+  beaconBase.position.set(-0.4, 5.12, 1.05);
+  worldGroup.add(beaconBase);
+
+  canopyBeaconMat = new THREE.MeshStandardMaterial({
+    color: 0x334155,
+    emissive: new THREE.Color(0x000000),
+    emissiveIntensity: 0.0,
+    roughness: 0.18,
+    metalness: 0.1
+  });
+  const beaconLens = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.14, 0.24, 14), canopyBeaconMat);
+  beaconLens.position.set(-0.4, 5.29, 1.05);
+  worldGroup.add(beaconLens);
+
+  canopyBeaconLight = new THREE.PointLight(0xf59e0b, 0.0, 14, 1.4);
+  canopyBeaconLight.position.set(-0.4, 5.38, 1.15);
+  worldGroup.add(canopyBeaconLight);
+
   // Canopy Support Pillars
   const pillarMat = new THREE.MeshStandardMaterial({ color: 0x2f353b, roughness: 0.5, metalness: 0.65 });
   for (const [px, pz] of [
@@ -959,11 +1044,11 @@ function attachRearLightsAndPlate(parent, size, regText, zOffset = 0, isTrailer 
   const tailY = isTrailer ? 0.72 : 0.82;
   const rearZ = zOffset - halfZ;
 
-  // Glowing red tail lamps
+  // Glowing red tail/brake lamps
   const tailMat = new THREE.MeshStandardMaterial({
     color: 0xff2222,
     emissive: new THREE.Color(0xff1a1a),
-    emissiveIntensity: 2.4
+    emissiveIntensity: 2.2
   });
   for (const sx of [-halfX, halfX]) {
     const tail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.1, 0.06), tailMat);
@@ -971,11 +1056,49 @@ function attachRearLightsAndPlate(parent, size, regText, zOffset = 0, isTrailer 
     parent.add(tail);
   }
 
+  // White reversing lamps (flared on DENY)
+  const revMat = new THREE.MeshStandardMaterial({
+    color: 0xe2e8f0,
+    emissive: new THREE.Color(0xffffff),
+    emissiveIntensity: 0.0
+  });
+  for (const sx of [-halfX * 0.65, halfX * 0.65]) {
+    const rev = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.07, 0.05), revMat);
+    rev.position.set(sx, tailY - 0.11, rearZ - 0.02);
+    parent.add(rev);
+  }
+
+  const brakeLight = new THREE.PointLight(0xff1a1a, 0.0, 5.5, 1.8);
+  brakeLight.position.set(0, tailY, rearZ - 0.45);
+  parent.add(brakeLight);
+
   // Dynamic UK yellow rear number plate facing backwards (-Z)
   const rearPlate = createUKPlateMesh(regText, true);
   rearPlate.rotation.y = Math.PI;
   rearPlate.position.set(0, isTrailer ? 0.56 : 0.54, rearZ - 0.045);
   parent.add(rearPlate);
+
+  return { tailMat, revMat, brakeLight };
+}
+
+function attachCabDriverSilhouette(parent, modelKey) {
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0x161b22,
+    roughness: 0.85,
+    metalness: 0.05
+  });
+  // RHD driver sits at x = -0.38 for UK 4x4/van; LHD civilian_suv sits at x = +0.38 (BUG-01)
+  const driverX = modelKey === 'civilianSuv' ? 0.38 : -0.38;
+  const driverZ = modelKey === 'ravcVan' ? 0.95 : modelKey === 'landRover' ? 0.12 : 0.22;
+  const torsoY = modelKey === 'ravcVan' ? 1.24 : 1.05;
+
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.36, 10), mat);
+  torso.position.set(driverX, torsoY, driverZ);
+  parent.add(torso);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.125, 12, 10), mat);
+  head.position.set(driverX, torsoY + 0.29, driverZ);
+  parent.add(head);
 }
 
 /**
@@ -1023,6 +1146,7 @@ function spawnScenarioVehicle(scenario) {
   const root = new THREE.Group();
   root.name = `Vehicle_${scenario.id}`;
   const wheels = [];
+  let rearLights = null;
 
   if (scenario.modelKey === 'horsebox') {
     // Realistic Tow Vehicle + Horse Trailer Rig (equine_horsebox.glb is a static unpowered trailer)
@@ -1031,6 +1155,7 @@ function spawnScenarioVehicle(scenario) {
     const towSize = towModel.userData.normalizedSize || new THREE.Vector3(2.1, 1.8, 4.5);
     wheels.push(...applyVehiclePaintAndLights(towModel, scenario.paintHex));
     root.add(towModel);
+    attachCabDriverSilhouette(root, towKey);
 
     const trailerModel = assetLoader.getInstance('horsebox');
     stripTrailerSideWings(trailerModel);
@@ -1066,20 +1191,22 @@ function spawnScenarioVehicle(scenario) {
     safetyCable.position.set(0.08, 0.34, towRearZ - 0.16);
     root.add(safetyCable);
 
-    // Front headlights + white UK plate on towing 4x4; red tail lamps + yellow plate on trailer rear
+    // Front headlights + white UK plate on towing 4x4; red tail/brake/reverse lamps + yellow plate on trailer rear
     attachFrontLightsAndPlate(root, towSize, scenario.vehicle.registration, 0);
-    attachRearLightsAndPlate(root, trailerSize, scenario.vehicle.registration, trailerCenterZ, true);
+    rearLights = attachRearLightsAndPlate(root, trailerSize, scenario.vehicle.registration, trailerCenterZ, true);
   } else {
     const model = assetLoader.getInstance(scenario.modelKey);
     const size = model.userData.normalizedSize || new THREE.Vector3(2.0, 1.8, 4.6);
     wheels.push(...applyVehiclePaintAndLights(model, scenario.paintHex));
     root.add(model);
+    attachCabDriverSilhouette(root, scenario.modelKey);
 
     attachFrontLightsAndPlate(root, size, scenario.vehicle.registration, 0);
-    attachRearLightsAndPlate(root, size, scenario.vehicle.registration, 0, false);
+    rearLights = attachRearLightsAndPlate(root, size, scenario.vehicle.registration, 0, false);
   }
 
   root.userData.wheels = wheels;
+  root.userData.rearLights = rearLights;
   root.position.set(-0.25, 0, -34.0);
   STATE.lastVehicleZ = -34.0;
   scene.add(root);
@@ -1399,13 +1526,38 @@ function updateAccessStrip(sc) {
   badge.hidden = false;
   if (/NONE|COUNTER-TERRORISM|WATCHLIST/i.test(text)) {
     badge.className = 'access-strip font-mono danger';
-    badge.textContent = `ACCESS: ${text}`;
+    badge.textContent = `${DUTY_DATE_LABEL} • ${text}`;
   } else if (/UNLISTED|UNVERIFIED|NO AUTHORISATION|CHECK/i.test(text)) {
     badge.className = 'access-strip font-mono warn';
-    badge.textContent = `ACCESS: ${text}`;
+    badge.textContent = `${DUTY_DATE_LABEL} • ${text}`;
   } else {
     badge.className = 'access-strip font-mono ok';
-    badge.textContent = `ACCESS: ${text} ✓`;
+    badge.textContent = `${DUTY_DATE_LABEL} • ${text} ✓`;
+  }
+}
+
+function checkAndAwardLieBonus(sc) {
+  if (!sc || STATE.lieBonusAwarded) return;
+  const foundContraband = sc.bootItems.some(
+    (item) => item.category === 'contraband' && STATE.inspectedBootIds.has(item.id)
+  );
+  const caughtPurposeLie = Boolean(STATE.askedPurpose && sc.dialogue?.liesPurpose && STATE.anprDone);
+  const caughtCargoLie = Boolean(STATE.askedCargo && sc.dialogue?.liesCargo && foundContraband);
+
+  if (caughtPurposeLie || caughtCargoLie) {
+    STATE.lieBonusAwarded = true;
+    STATE.score += 25;
+    awardCareerXP(25);
+    const lieBadge = document.getElementById('driver-lie-badge');
+    if (lieBadge) {
+      lieBadge.hidden = false;
+      lieBadge.textContent = caughtCargoLie
+        ? '⚠ LIE CAUGHT (BOOT CONTRABAND)! +25 PTS'
+        : '⚠ LIE CAUGHT (STORY vs RECORDS)! +25 PTS';
+    }
+    soundMgr.playEvidenceFound();
+    triggerHaptic([30, 20, 45]);
+    updateHUD();
   }
 }
 
@@ -1420,7 +1572,8 @@ function renderActiveCredential() {
 
   const opts = {
     uvActive: STATE.uvLampOn,
-    focusBoost: isFocusBoostActive()
+    focusBoost: isFocusBoostActive(),
+    flipped: STATE.cardFlipped
   };
 
   let cardEl;
@@ -1444,6 +1597,7 @@ function runANPRScan(sc) {
   const boloBanner = document.getElementById('anpr-bolo-banner');
   const anprTab = document.getElementById('tab-anpr');
 
+  STATE.anprDone = false;
   badge.textContent = 'SCANNING...';
   badge.className = 'scan-badge';
   scanline.classList.add('scanning');
@@ -1453,6 +1607,7 @@ function runANPRScan(sc) {
 
   setTimeout(() => {
     if (STATE.activeScenario?.id !== sc.id) return;
+    STATE.anprDone = true;
     scanline.classList.remove('scanning');
     plateEl.textContent = sc.vehicle.registration;
 
@@ -1497,6 +1652,7 @@ function runANPRScan(sc) {
 
     soundMgr.playANPRBeep(isAlert);
     updateAssistStrip();
+    checkAndAwardLieBonus(sc);
   }, 550);
 }
 
@@ -1531,6 +1687,7 @@ function revealBootItem(item, btn, sc, quiet = false) {
     bootTab.classList.add('has-alert');
     if (!alreadyChecked) {
       soundMgr.playEvidenceFound();
+      triggerHaptic([35, 25, 35]);
       if (!quiet) {
         const banter =
           ROBERTSON_BANTER.contrabandFound[
@@ -1539,6 +1696,7 @@ function revealBootItem(item, btn, sc, quiet = false) {
         postRadioMessage('CPL ROBERTSON', banter, true);
       }
     }
+    checkAndAwardLieBonus(sc);
   } else if (item.category === 'unauthorised') {
     badge.textContent = 'NO PASS (DENY)';
     if (!readout.classList.contains('contraband')) {
@@ -1810,13 +1968,92 @@ function setActionButtonsEnabled(enabled) {
   document.getElementById('btn-detain').disabled = !enabled;
 }
 
+function updateCareerUI() {
+  const rank = getRankForXP(STATE.career.xp);
+  const rankHud = document.getElementById('hud-rank');
+  if (rankHud) rankHud.textContent = rank.code;
+
+  const html = `RANK: <strong>${rank.code}</strong> (${STATE.career.xp} XP) • BEST: <strong>${STATE.career.bestScore}</strong> PTS`;
+  const bar1 = document.getElementById('career-summary-bar');
+  const bar2 = document.getElementById('endgame-career-bar');
+  if (bar1) bar1.innerHTML = html;
+  if (bar2) bar2.innerHTML = html;
+}
+
+let promoToastTimer = null;
+function awardCareerXP(amount) {
+  if (amount <= 0) return;
+  const oldRank = getRankForXP(STATE.career.xp);
+  STATE.career.xp += amount;
+  if (STATE.score > STATE.career.bestScore) {
+    STATE.career.bestScore = STATE.score;
+  }
+  saveCareer(STATE.career);
+  updateCareerUI();
+
+  const newRank = getRankForXP(STATE.career.xp);
+  if (newRank.minXP > oldRank.minXP) {
+    soundMgr.playPromotionFanfare();
+    triggerHaptic([40, 30, 80]);
+    const toast = document.getElementById('promo-toast');
+    const txt = document.getElementById('promo-toast-text');
+    if (toast && txt) {
+      txt.textContent = `${newRank.code} — ${newRank.title}!`;
+      toast.hidden = false;
+      clearTimeout(promoToastTimer);
+      promoToastTimer = setTimeout(() => {
+        toast.hidden = true;
+      }, 3600);
+    }
+  }
+}
+
+function setRearLightMode(mode) {
+  const rl = STATE.activeVehicleGroup?.userData?.rearLights;
+  if (!rl) return;
+  if (mode === 'BRAKE') {
+    rl.tailMat.emissiveIntensity = 5.0;
+    rl.revMat.emissiveIntensity = 0.0;
+    rl.brakeLight.intensity = 1.4;
+  } else if (mode === 'REVERSE') {
+    rl.tailMat.emissiveIntensity = 2.4;
+    rl.revMat.emissiveIntensity = 4.2;
+    rl.brakeLight.intensity = 0.4;
+  } else {
+    rl.tailMat.emissiveIntensity = 1.8;
+    rl.revMat.emissiveIntensity = 0.0;
+    rl.brakeLight.intensity = 0.0;
+  }
+}
+
+function resetInterrogationAndFlip() {
+  STATE.cardFlipped = false;
+  STATE.askedPurpose = false;
+  STATE.askedCargo = false;
+  STATE.lieBonusAwarded = false;
+  const drawer = document.getElementById('driver-comms-drawer');
+  if (drawer) drawer.hidden = true;
+  document.getElementById('btn-ask-driver')?.setAttribute('aria-pressed', 'false');
+  document.getElementById('btn-flip-card')?.setAttribute('aria-pressed', 'false');
+  document.getElementById('btn-q-purpose')?.classList.remove('asked');
+  document.getElementById('btn-q-cargo')?.classList.remove('asked');
+  const lieBadge = document.getElementById('driver-lie-badge');
+  if (lieBadge) lieBadge.hidden = true;
+  const quote = document.getElementById('driver-quote-text');
+  if (quote) quote.textContent = 'Tap a question above to interview the driver.';
+}
+
 function updateHUD() {
   document.getElementById('hud-score').textContent = String(STATE.score).padStart(4, '0');
   document.getElementById('hud-clock').textContent = formatSimClock(STATE.simMinutes);
-  document.getElementById('hud-date').textContent = DUTY_DATE_LABEL;
-  document.getElementById('hud-queue').textContent = `VEH ${String(
-    Math.min(STATE.scenarioIndex + 1, SCENARIOS.length)
-  ).padStart(2, '0')}/${SCENARIOS.length}`;
+  const rank = getRankForXP(STATE.career.xp);
+  const rankHud = document.getElementById('hud-rank');
+  if (rankHud) rankHud.textContent = rank.code;
+
+  document.getElementById('hud-queue').textContent =
+    STATE.gameMode === 'ENDLESS'
+      ? `ENDLESS #${String(STATE.scenarioIndex + 1).padStart(2, '0')}`
+      : `VEH ${String(Math.min(STATE.scenarioIndex + 1, SCENARIOS.length)).padStart(2, '0')}/${SCENARIOS.length}`;
 
   const streakEl = document.getElementById('hud-streak');
   if (streakEl) {
@@ -1892,7 +2129,7 @@ function explainVerdictOutcome(sc, chosenVerdict) {
 }
 
 function dispatchNextScenario() {
-  if (STATE.scenarioIndex >= SCENARIOS.length) {
+  if (STATE.gameMode === 'CAMPAIGN' && STATE.scenarioIndex >= SCENARIOS.length) {
     showEndgameModal(true);
     return;
   }
@@ -1900,13 +2137,21 @@ function dispatchNextScenario() {
   clearTimeout(STATE.debriefAdvanceTimer);
   STATE.debriefAdvanceTimer = null;
   STATE.waitingForDebriefDismiss = false;
+  clearTimeout(STATE.runnerTimerId);
+  STATE.runnerActive = false;
+  document.getElementById('runner-overlay').hidden = true;
   document.getElementById('verdict-feedback').hidden = true;
+  resetInterrogationAndFlip();
 
-  const sc = SCENARIOS[STATE.scenarioIndex];
+  const sc =
+    STATE.gameMode === 'ENDLESS'
+      ? generateProceduralScenario(STATE.scenarioIndex + 1)
+      : SCENARIOS[STATE.scenarioIndex];
   STATE.activeScenario = sc;
   STATE.isProcessingDecision = false;
   STATE.vehicleReady = false;
   STATE.vehiclePhase = 'APPROACHING';
+  STATE.anprDone = false;
   STATE.simMinutes += 22;
 
   applyShiftProfile(sc.shiftKey);
@@ -1926,6 +2171,7 @@ function dispatchNextScenario() {
   document.getElementById('id-driver-role').textContent = `${sc.vehicle.make} ${sc.vehicle.model}`;
 
   spawnScenarioVehicle(sc);
+  setRearLightMode('NORMAL');
   soundMgr.playEngineApproach();
 
   vehicleTween.active = true;
@@ -1940,6 +2186,7 @@ function onVehicleHaltedAtBarrier() {
   const sc = STATE.activeScenario;
   STATE.vehiclePhase = 'STOPPED';
   STATE.vehicleReady = true;
+  setRearLightMode('BRAKE');
   soundMgr.setEngineIdle();
   soundMgr.playAirBrakeHiss();
 
@@ -1977,7 +2224,7 @@ function showVerdictFeedback(outcomeType, title, ptsText, explanation, eduFact) 
     nextBtn.textContent =
       STATE.strikes >= STATE.maxStrikes
         ? 'VIEW SHIFT REPORT →'
-        : STATE.scenarioIndex + 1 >= SCENARIOS.length
+        : STATE.gameMode === 'CAMPAIGN' && STATE.scenarioIndex + 1 >= SCENARIOS.length
           ? 'FINISH SHIFT →'
           : 'NEXT VEHICLE →';
   }
@@ -1989,9 +2236,66 @@ function showVerdictFeedback(outcomeType, title, ptsText, explanation, eduFact) 
   }, 5600);
 }
 
+let pendingRunnerContext = null;
+
+function finishRunnerIntercept(playerCaught) {
+  if (!STATE.runnerActive) return;
+  STATE.runnerActive = false;
+  clearTimeout(STATE.runnerTimerId);
+  STATE.runnerTimerId = null;
+
+  document.getElementById('runner-overlay').hidden = true;
+  STATE.vehiclePhase = 'DETAINING';
+  targetBlockerY = 0.28;
+  qrfStrobeActive = true;
+  document.getElementById('detain-banner').hidden = false;
+  soundMgr.stopEngine();
+
+  const ctx = pendingRunnerContext;
+  pendingRunnerContext = null;
+  if (!ctx) return;
+
+  let ptsText = ctx.ptsText;
+  if (playerCaught) {
+    STATE.score += 75;
+    awardCareerXP(75);
+    ptsText = `${ctx.ptsText} +75 SLAM!`;
+    soundMgr.playBlockerSlam();
+    triggerHaptic([50, 25, 100]);
+    postRadioMessage('CPL ROBERTSON', 'TEXTBOOK REFLEXES! Crash blocker slammed straight under his bumper!', true);
+  } else {
+    soundMgr.playDetainAlarm();
+    postRadioMessage('CPL ROBERTSON', 'Guardroom override — crash blocker deployed! QRF moving in!', true);
+  }
+
+  showVerdictFeedback(ctx.outcomeType, ctx.titleText, ptsText, ctx.explanation, ctx.eduFact);
+  updateHUD();
+}
+
+function startRunnerIntercept(ctx) {
+  pendingRunnerContext = ctx;
+  STATE.runnerActive = true;
+  STATE.vehiclePhase = 'RUNNER';
+  STATE.runnerDeadline = performance.now() + STATE.runnerDurationMs;
+
+  document.getElementById('runner-overlay').hidden = false;
+  document.getElementById('runner-timer-fill').style.width = '100%';
+  setRearLightMode('NORMAL');
+  soundMgr.playEngineRevBurst();
+  soundMgr.playDetainAlarm();
+  triggerHaptic([35, 25, 60]);
+  postRadioMessage('CPL ROBERTSON', 'WATCH OUT — HE IS TRYING TO BOLT! SLAM THE BLOCKER!', true);
+
+  STATE.runnerTimerId = setTimeout(() => {
+    finishRunnerIntercept(false);
+  }, STATE.runnerDurationMs);
+}
+
 function handleVerdict(verdict) {
   if (!STATE.vehicleReady || STATE.isProcessingDecision) return;
   soundMgr.unlockAudio();
+  soundMgr.playSwitchClunk();
+  triggerHaptic(verdict === 'DETAIN' ? [30, 15, 30] : 18);
 
   STATE.isProcessingDecision = true;
   clearSuggestedButtons();
@@ -2009,14 +2313,17 @@ function handleVerdict(verdict) {
   if (isCorrect) {
     STATE.streak += 1;
     const bonus = STATE.streak >= 2 ? Math.min(STATE.streak - 1, 3) * 25 : 0;
-    STATE.score += 100 + bonus;
-    ptsText = bonus > 0 ? `+${100 + bonus} (×${STATE.streak})` : '+100 PTS';
+    const earned = 100 + bonus;
+    STATE.score += earned;
+    awardCareerXP(earned);
+    ptsText = bonus > 0 ? `+${earned} (×${STATE.streak})` : '+100 PTS';
     soundMgr.playSuccessChime();
   } else if (isNearMiss) {
     outcomeType = 'warn';
     titleText = '⚠ NEAR MISS — COACHING TIP';
     ptsText = '+25 PTS • 0 STRIKE';
     STATE.score += 25;
+    awardCareerXP(25);
     STATE.streak = 0;
     soundMgr.playANPRBeep(true);
   } else {
@@ -2029,6 +2336,21 @@ function handleVerdict(verdict) {
     soundMgr.playBuzzerWarning();
   }
 
+  const explanation = explainVerdictOutcome(sc, verdict);
+
+  // Trigger dramatic Gate Runner Reflex Intercept on fleeing DETAIN threats!
+  if (verdict === 'DETAIN' && sc.isRunner && sc.verdict === 'DETAIN' && STATE.strikes < STATE.maxStrikes) {
+    updateHUD();
+    startRunnerIntercept({
+      outcomeType,
+      titleText,
+      ptsText,
+      explanation,
+      eduFact: sc.eduFact
+    });
+    return;
+  }
+
   const reactionText =
     verdict === 'ADMIT'
       ? sc.reactionAdmit
@@ -2037,13 +2359,7 @@ function handleVerdict(verdict) {
         : sc.reactionDetain;
 
   postRadioMessage('CPL ROBERTSON', reactionText, !isCorrect || verdict === 'DETAIN');
-  showVerdictFeedback(
-    outcomeType,
-    titleText,
-    ptsText,
-    explainVerdictOutcome(sc, verdict),
-    sc.eduFact
-  );
+  showVerdictFeedback(outcomeType, titleText, ptsText, explanation, sc.eduFact);
   updateHUD();
 
   if (STATE.strikes >= STATE.maxStrikes) {
@@ -2055,6 +2371,7 @@ function handleVerdict(verdict) {
   if (verdict === 'ADMIT') {
     STATE.vehiclePhase = 'ADMITTING';
     setTrafficSignal('GREEN');
+    setRearLightMode('NORMAL');
     targetBarrierAngle = -Math.PI * 0.46; // Swing upward around right pivot
     soundMgr.playHydraulicBarrier();
 
@@ -2070,6 +2387,8 @@ function handleVerdict(verdict) {
     }, 650);
   } else if (verdict === 'DENY') {
     STATE.vehiclePhase = 'DENYING';
+    setRearLightMode('REVERSE');
+    soundMgr.playReverseBeep();
     setTimeout(() => {
       if (!STATE.activeVehicleGroup || STATE.vehiclePhase !== 'DENYING') return;
       soundMgr.playEngineApproach();
@@ -2091,8 +2410,14 @@ function handleVerdict(verdict) {
 }
 
 function showEndgameModal(completedShift) {
+  if (STATE.score > STATE.career.bestScore) {
+    STATE.career.bestScore = STATE.score;
+    saveCareer(STATE.career);
+  }
+  updateCareerUI();
+
   const modal = document.getElementById('endgame-modal');
-  const rank =
+  const assessment =
     STATE.score >= 1600
       ? 'MPGS Guard Commander Commendation'
       : STATE.score >= 1100
@@ -2102,10 +2427,13 @@ function showEndgameModal(completedShift) {
     ? 'SHIFT COMPLETE — DATR MELTON MOWBRAY'
     : 'RELIEVED OF POST — PROVOST MARSHAL REVIEW';
   document.getElementById('endgame-subtitle').textContent = completedShift
-    ? `Assessment: ${rank}. Cpl Robertson has signed your guard logbook.`
+    ? `Assessment: ${assessment}. Cpl Robertson has signed your guard logbook.`
     : `${STATE.maxStrikes} disciplinary strikes logged. Report to the Guard Commander for retraining.`;
   document.getElementById('endgame-score').textContent = String(STATE.score);
-  document.getElementById('endgame-cleared').textContent = `${Math.min(STATE.scenarioIndex, SCENARIOS.length)}/${SCENARIOS.length}`;
+  document.getElementById('endgame-cleared').textContent =
+    STATE.gameMode === 'ENDLESS'
+      ? `${STATE.scenarioIndex}`
+      : `${Math.min(STATE.scenarioIndex, SCENARIOS.length)}/${SCENARIOS.length}`;
   document.getElementById('endgame-strikes').textContent = `${STATE.strikes}/${STATE.maxStrikes}`;
   modal.hidden = false;
 }
@@ -2221,11 +2549,73 @@ function setupControls() {
   const uvBtn = document.getElementById('btn-uv-toggle');
   uvBtn.addEventListener('click', () => {
     soundMgr.unlockAudio();
-    soundMgr.playUHFClick();
+    soundMgr.playSwitchClunk();
+    triggerHaptic(12);
     STATE.uvLampOn = !STATE.uvLampOn;
     uvBtn.setAttribute('aria-pressed', String(STATE.uvLampOn));
     uvBtn.textContent = STATE.uvLampOn ? 'UV: ON' : 'UV: OFF';
     renderActiveCredential();
+  });
+
+  // 3D ID Card Flip Toggle (Front <-> Reverse face)
+  const flipBtn = document.getElementById('btn-flip-card');
+  flipBtn?.addEventListener('click', () => {
+    soundMgr.unlockAudio();
+    soundMgr.playSwitchClunk();
+    triggerHaptic(15);
+    STATE.cardFlipped = !STATE.cardFlipped;
+    flipBtn.setAttribute('aria-pressed', String(STATE.cardFlipped));
+    const cardEl = document.querySelector('#id-card-mount .uk-id-card');
+    if (cardEl) {
+      cardEl.classList.toggle('is-flipped', STATE.cardFlipped);
+      cardEl.style.transform = '';
+    }
+  });
+
+  // Driver Window Interrogation Drawer
+  const askBtn = document.getElementById('btn-ask-driver');
+  const commsDrawer = document.getElementById('driver-comms-drawer');
+  const quoteEl = document.getElementById('driver-quote-text');
+  const qPurposeBtn = document.getElementById('btn-q-purpose');
+  const qCargoBtn = document.getElementById('btn-q-cargo');
+
+  askBtn?.addEventListener('click', () => {
+    soundMgr.unlockAudio();
+    soundMgr.playUHFClick();
+    if (!commsDrawer) return;
+    const opening = commsDrawer.hidden;
+    commsDrawer.hidden = !opening;
+    askBtn.setAttribute('aria-pressed', String(opening));
+  });
+  document.getElementById('btn-close-comms')?.addEventListener('click', () => {
+    if (commsDrawer) commsDrawer.hidden = true;
+    askBtn?.setAttribute('aria-pressed', 'false');
+  });
+  qPurposeBtn?.addEventListener('click', () => {
+    const sc = STATE.activeScenario;
+    if (!sc || !STATE.vehicleReady) return;
+    soundMgr.unlockAudio();
+    soundMgr.playVoiceMurmur(sc.dialogue?.voicePitch || 1.0);
+    STATE.askedPurpose = true;
+    qPurposeBtn.classList.add('asked');
+    if (quoteEl) quoteEl.textContent = `“${sc.dialogue?.purpose || 'Routine visit, sentry.'}”`;
+    checkAndAwardLieBonus(sc);
+  });
+  qCargoBtn?.addEventListener('click', () => {
+    const sc = STATE.activeScenario;
+    if (!sc || !STATE.vehicleReady) return;
+    soundMgr.unlockAudio();
+    soundMgr.playVoiceMurmur(sc.dialogue?.voicePitch || 1.0);
+    STATE.askedCargo = true;
+    qCargoBtn.classList.add('asked');
+    if (quoteEl) quoteEl.textContent = `“${sc.dialogue?.cargo || 'Just standard kit in the back.'}”`;
+    checkAndAwardLieBonus(sc);
+  });
+
+  // Gate Runner Reflex Slam Crash Blocker Button
+  document.getElementById('btn-slam-blocker')?.addEventListener('click', () => {
+    soundMgr.unlockAudio();
+    finishRunnerIntercept(true);
   });
 
   // Audio Mute Toggle
@@ -2250,13 +2640,35 @@ function setupControls() {
     advanceAfterDebrief();
   });
 
+  // Helper to launch Campaign or Endless Shift cleanly
+  const startNewShift = (mode) => {
+    soundMgr.unlockAudio();
+    soundMgr.playSwitchClunk();
+    STATE.gameMode = mode;
+    STATE.scenarioIndex = 0;
+    STATE.score = 0;
+    STATE.streak = 0;
+    STATE.strikes = 0;
+    STATE.simMinutes = 6 * 60;
+    document.getElementById('rules-modal').hidden = true;
+    document.getElementById('endgame-modal').hidden = true;
+    dispatchNextScenario();
+  };
+
   // Welcome / Gate Orders Rules Modal
   const rulesModal = document.getElementById('rules-modal');
+  const startRow = document.getElementById('rules-start-row');
   const closeRulesBtn = document.getElementById('btn-close-rules');
+
+  document.getElementById('btn-start-campaign')?.addEventListener('click', () => startNewShift('CAMPAIGN'));
+  document.getElementById('btn-start-endless')?.addEventListener('click', () => startNewShift('ENDLESS'));
+
   document.getElementById('btn-rules')?.addEventListener('click', () => {
     soundMgr.unlockAudio();
     soundMgr.playUHFClick();
-    if (closeRulesBtn) closeRulesBtn.textContent = 'RESUME DUTY';
+    updateCareerUI();
+    if (startRow) startRow.hidden = true;
+    if (closeRulesBtn) closeRulesBtn.hidden = false;
     if (rulesModal) rulesModal.hidden = false;
   });
   closeRulesBtn?.addEventListener('click', () => {
@@ -2265,7 +2677,7 @@ function setupControls() {
     if (rulesModal) rulesModal.hidden = true;
   });
   rulesModal?.addEventListener('click', (e) => {
-    if (e.target === rulesModal) {
+    if (e.target === rulesModal && closeRulesBtn && !closeRulesBtn.hidden) {
       soundMgr.unlockAudio();
       rulesModal.hidden = true;
     }
@@ -2283,16 +2695,9 @@ function setupControls() {
     if (e.target === diagModal) diagModal.hidden = true;
   });
 
-  // Restart Shift
-  document.getElementById('btn-restart-shift').addEventListener('click', () => {
-    document.getElementById('endgame-modal').hidden = true;
-    STATE.scenarioIndex = 0;
-    STATE.score = 0;
-    STATE.streak = 0;
-    STATE.strikes = 0;
-    STATE.simMinutes = 6 * 60;
-    dispatchNextScenario();
-  });
+  // Endgame Restart Buttons
+  document.getElementById('btn-restart-shift').addEventListener('click', () => startNewShift('CAMPAIGN'));
+  document.getElementById('btn-restart-endless')?.addEventListener('click', () => startNewShift('ENDLESS'));
 }
 
 function populateDiagnosticsPanel(diagnostics, errors) {
@@ -2408,12 +2813,52 @@ function animate() {
       ? (Math.sin(elapsed * 22.0) > 0 ? 6.5 : 0.4)
       : 0;
   }
+  if (canopyBeaconMat && canopyBeaconLight) {
+    const sk = STATE.activeShift?.key;
+    if (sk === 'HIGH_ALERT' || qrfStrobeActive || STATE.runnerActive) {
+      const flash = Math.sin(elapsed * 14.0) > 0;
+      canopyBeaconMat.color.setHex(flash ? 0xef4444 : 0x450a0a);
+      canopyBeaconMat.emissive.setHex(0xef4444);
+      canopyBeaconMat.emissiveIntensity = flash ? 4.2 : 0.35;
+      canopyBeaconLight.color.setHex(0xef4444);
+      canopyBeaconLight.intensity = flash ? 3.2 : 0.2;
+    } else if (sk === 'NIGHT') {
+      const pulse = 0.5 + 0.5 * Math.sin(elapsed * 4.5);
+      canopyBeaconMat.color.setHex(0xd97706);
+      canopyBeaconMat.emissive.setHex(0xf59e0b);
+      canopyBeaconMat.emissiveIntensity = 0.6 + pulse * 2.4;
+      canopyBeaconLight.color.setHex(0xf59e0b);
+      canopyBeaconLight.intensity = 0.4 + pulse * 1.8;
+    } else {
+      canopyBeaconMat.color.setHex(0x334155);
+      canopyBeaconMat.emissive.setHex(0x000000);
+      canopyBeaconMat.emissiveIntensity = 0.0;
+      canopyBeaconLight.intensity = 0.0;
+    }
+  }
+
+  // 4b. Active Gate Runner lunge & shrinking reflex timer bar
+  if (STATE.runnerActive) {
+    const remainMs = Math.max(0, STATE.runnerDeadline - performance.now());
+    const frac = remainMs / STATE.runnerDurationMs;
+    const fill = document.getElementById('runner-timer-fill');
+    if (fill) fill.style.width = `${(frac * 100).toFixed(1)}%`;
+    if (STATE.activeVehicleGroup) {
+      const lungeProgress = 1.0 - frac;
+      STATE.activeVehicleGroup.position.z = -3.8 + lungeProgress * 1.25;
+      STATE.activeVehicleGroup.position.y = Math.sin(elapsed * 46.0) * 0.015;
+    }
+  }
 
   // 5. Vehicle movement tween + wheel rotation
   if (vehicleTween.active && STATE.activeVehicleGroup) {
     vehicleTween.progress += delta / vehicleTween.duration;
     const t = Math.min(1.0, vehicleTween.progress);
     const ease = 0.5 - Math.cos(t * Math.PI) / 2;
+
+    if (vehicleTween.mode === 'APPROACH' && t > 0.68) {
+      setRearLightMode('BRAKE');
+    }
 
     const newZ = THREE.MathUtils.lerp(
       vehicleTween.startZ,
@@ -2500,6 +2945,7 @@ async function bootstrap() {
   setupLightingAndSky();
   setupControls();
   setupKettleMechanic();
+  updateCareerUI();
   renderBootTorchFn = setupBootTorchCanvas();
   soundMgr.init();
 

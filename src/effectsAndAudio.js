@@ -798,6 +798,141 @@ export class WebAudioSynthesizer {
     this.playTone(1650, 0.035, 'square', 0.06, 0.0);
   }
 
+  // Mechanical guardhouse lever / card flip clunk
+  playSwitchClunk() {
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(180, t);
+    osc.frequency.exponentialRampToValueAtTime(75, t + 0.055);
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(0.22, t + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(t);
+    osc.stop(t + 0.065);
+    this.playTone(2200, 0.018, 'square', 0.04, 0.004);
+  }
+
+  // Stylized British speech cadence murmur for interrogation replies
+  playVoiceMurmur(pitchFactor = 1.0) {
+    const freqs = [142, 198, 162];
+    freqs.forEach((f, idx) => {
+      const st = this.ctx.currentTime + idx * 0.082;
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(f * pitchFactor, st);
+      osc.frequency.linearRampToValueAtTime(f * pitchFactor * (idx === 1 ? 1.12 : 0.9), st + 0.065);
+
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(900, st);
+      bp.Q.setValueAtTime(2.6, st);
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.001, st);
+      gain.gain.linearRampToValueAtTime(0.11, st + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, st + 0.072);
+
+      osc.connect(bp);
+      bp.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(st);
+      osc.stop(st + 0.08);
+    });
+  }
+
+  // Commercial UK vehicle pulsing reverse warning beep
+  playReverseBeep() {
+    this.playTone(1150, 0.17, 'square', 0.08, 0.0);
+    this.playTone(1150, 0.17, 'square', 0.08, 0.38);
+  }
+
+  // Aggressive diesel throttle burst when a Gate Runner bolts
+  playEngineRevBurst() {
+    this.setDieselRev(2.2);
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(65, t);
+    osc.frequency.exponentialRampToValueAtTime(145, t + 0.45);
+    osc.frequency.exponentialRampToValueAtTime(92, t + 0.88);
+
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(340, t);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(0.24, t + 0.12);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+
+    osc.connect(lp);
+    lp.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(t);
+    osc.stop(t + 0.92);
+  }
+
+  // Heavy steel hydraulic crash blocker slam impact
+  playBlockerSlam() {
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(220, t);
+    osc.frequency.exponentialRampToValueAtTime(38, t + 0.24);
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.38, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(t);
+    osc.stop(t + 0.3);
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.whiteBuffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1350, t);
+    bp.Q.setValueAtTime(1.8, t);
+    const nGain = this.ctx.createGain();
+    nGain.gain.setValueAtTime(0.3, t);
+    nGain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    src.connect(bp);
+    bp.connect(nGain);
+    nGain.connect(this.masterGain);
+    src.start(t);
+    src.stop(t + 0.18);
+  }
+
+  // Crisp brass triad promotion fanfare
+  playPromotionFanfare() {
+    const notes = [523.25, 659.25, 783.99];
+    notes.forEach((freq, idx) => {
+      const st = this.ctx.currentTime + idx * 0.12;
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, st);
+
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(1400, st);
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.001, st);
+      gain.gain.linearRampToValueAtTime(0.14, st + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, st + (idx === 2 ? 0.55 : 0.2));
+
+      osc.connect(lp);
+      lp.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(st);
+      osc.stop(st + (idx === 2 ? 0.58 : 0.22));
+    });
+  }
+
   stopLoop(key) {
     const entry = this.activeLoops.get(key);
     if (!entry) return;
@@ -1041,6 +1176,42 @@ export class SoundManager {
   playUHFClick() {
     if (!this.muted && this.ctx?.state === 'running') {
       this.synth?.playUHFClick();
+    }
+  }
+
+  playSwitchClunk() {
+    if (!this.muted && this.ctx?.state === 'running') {
+      this.synth?.playSwitchClunk();
+    }
+  }
+
+  playVoiceMurmur(pitchFactor = 1.0) {
+    if (!this.muted && this.ctx?.state === 'running') {
+      this.synth?.playVoiceMurmur(pitchFactor);
+    }
+  }
+
+  playReverseBeep() {
+    if (!this.muted && this.ctx?.state === 'running') {
+      this.synth?.playReverseBeep();
+    }
+  }
+
+  playEngineRevBurst() {
+    if (!this.muted && this.ctx?.state === 'running') {
+      this.synth?.playEngineRevBurst();
+    }
+  }
+
+  playBlockerSlam() {
+    if (!this.muted && this.ctx?.state === 'running') {
+      this.synth?.playBlockerSlam();
+    }
+  }
+
+  playPromotionFanfare() {
+    if (!this.muted && this.ctx?.state === 'running') {
+      this.synth?.playPromotionFanfare();
     }
   }
 

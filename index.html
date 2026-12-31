@@ -8,6 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>MPGS: Main Gate Duty — DATR Melton Mowbray</title>
+  <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2L4 7v9c0 7.2 5.1 13.7 12 15.5C22.9 29.7 28 23.2 28 16V7L16 2z' fill='%231e293b' stroke='%23eab308' stroke-width='2'/%3E%3Cpath d='M16 8v15M10 13l12 6M22 13l-12 6' stroke='%23f8fafc' stroke-width='1.8'/%3E%3C/svg%3E">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -35,6 +36,22 @@
       <!-- Detain / Lockdown Strobe Banner -->
       <div id="detain-banner" class="detain-banner font-mono" aria-live="assertive" hidden>
         <span>⚠ CRASH BLOCKER DEPLOYED — ARMED QRF EN ROUTE ⚠</span>
+      </div>
+
+      <!-- Gate Runner Reflex Intercept Overlay -->
+      <div id="runner-overlay" class="runner-overlay font-mono" aria-live="assertive" hidden>
+        <div class="runner-label">🚨 GATE RUNNER BOLTING!</div>
+        <button type="button" id="btn-slam-blocker" class="btn-slam-blocker font-mono">
+          ▲ SLAM CRASH BLOCKER (+75 PTS) ▲
+        </button>
+        <div class="runner-timer-track">
+          <div id="runner-timer-fill" class="runner-timer-fill"></div>
+        </div>
+      </div>
+
+      <!-- Career Rank Promotion Ribbon Toast -->
+      <div id="promo-toast" class="promo-toast font-mono" aria-live="polite" hidden>
+        🎖 PROMOTED TO <span id="promo-toast-text">LCpl — Lance Corporal!</span>
       </div>
 
       <!-- Top HUD Bar -->
@@ -88,11 +105,11 @@
         </div>
       </header>
 
-      <!-- Bottom-of-Canvas Row: Scenario Counter + Diagnostics Chip + Camera Preset Selector -->
+      <!-- Bottom-of-Canvas Row: Rank + Queue + Diagnostics Chip + Camera Preset Selector -->
       <div class="viewport-bottom-bar">
         <div class="viewport-bottom-left">
           <div class="scenario-chip font-mono">
-            <span id="hud-date">14 NOV 2024</span>
+            <span id="hud-rank" class="rank-badge">Pte</span>
             <span class="pill-sep">•</span>
             <span id="hud-queue">VEH 01/16</span>
             <span id="hud-focus-badge" class="focus-badge" hidden>BREW FOCUS</span>
@@ -172,13 +189,27 @@
             <span id="id-driver-role" class="driver-role-line font-mono">—</span>
           </div>
           <div class="id-toolbar-actions">
-            <span class="today-chip font-mono" title="Simulated Duty Date">TODAY: 14 NOV 2024</span>
+            <button type="button" id="btn-ask-driver" class="tool-chip chip-ask font-mono" aria-pressed="false" title="Question Driver at Window">
+              ASK
+            </button>
+            <button type="button" id="btn-flip-card" class="tool-chip chip-flip font-mono" aria-pressed="false" title="Flip ID Card Over">
+              FLIP ↻
+            </button>
             <button type="button" id="btn-uv-toggle" class="tool-chip font-mono" aria-pressed="false" title="Toggle Tactical UV Inspection Lamp">
               UV: OFF
             </button>
           </div>
         </div>
         <div id="id-access-badge" class="access-strip font-mono" hidden>—</div>
+        <div id="driver-comms-drawer" class="driver-comms-drawer font-mono" hidden>
+          <div class="comms-btns">
+            <button type="button" id="btn-q-purpose" class="comms-q-btn">1. Purpose &amp; Sponsor?</button>
+            <button type="button" id="btn-q-cargo" class="comms-q-btn">2. Anything in back?</button>
+            <button type="button" id="btn-close-comms" class="comms-close-btn" aria-label="Close">✕</button>
+          </div>
+          <p id="driver-quote-text" class="driver-quote-text">Tap a question above to interview the driver.</p>
+          <div id="driver-lie-badge" class="driver-lie-badge" hidden>⚠ LIE CAUGHT! +25 PTS</div>
+        </div>
         <div id="id-card-mount" class="id-card-stage">
           <div class="empty-state font-mono">VEHICLE APPROACHING CHECKPOINT...</div>
         </div>
@@ -284,21 +315,24 @@
       </section>
     </main>
 
-    <!-- BOTTOM 12%: Fixed Spring-Loaded Haptic Action Deck -->
+    <!-- BOTTOM 12%: Tactile Guardhouse Switchboard Action Deck -->
     <footer class="tactile-action-bar" role="toolbar" aria-label="Gate Clearance Actions">
       <button type="button" id="btn-admit" class="act-btn act-admit">
+        <span class="act-led" aria-hidden="true"></span>
         <span class="act-glow" aria-hidden="true"></span>
         <span class="act-text">ADMIT</span>
         <span class="act-sub font-mono">ALL CLEAR</span>
       </button>
 
       <button type="button" id="btn-deny" class="act-btn act-deny">
+        <span class="act-led" aria-hidden="true"></span>
         <span class="act-glow" aria-hidden="true"></span>
         <span class="act-text">DENY</span>
         <span class="act-sub font-mono">EXPIRED / NO PASS</span>
       </button>
 
       <button type="button" id="btn-detain" class="act-btn act-detain">
+        <span class="act-led" aria-hidden="true"></span>
         <span class="act-glow" aria-hidden="true"></span>
         <span class="act-text">DETAIN</span>
         <span class="act-sub font-mono">CRIME / CONTRABAND</span>
@@ -323,8 +357,11 @@
           <span>MPGS GATE ORDERS — DATR MELTON MOWBRAY</span>
         </div>
         <div class="modal-body rules-body">
+          <div id="career-summary-bar" class="career-summary-bar">
+            RANK: <strong>Pte</strong> (0 XP) • BEST: <strong>0</strong> PTS
+          </div>
           <p class="rules-intro">
-            Check each vehicle's <strong>ID</strong>, <strong>ANPR</strong> &amp; <strong>Boot</strong>, then choose one action:
+            Check each vehicle's <strong>ID</strong> (try <strong>ASK</strong> / <strong>FLIP</strong> / <strong>UV</strong>), <strong>ANPR</strong> &amp; <strong>Boot</strong>, then choose:
           </p>
           <div class="rules-grid">
             <div class="rule-row rule-admit">
@@ -341,11 +378,15 @@
             </div>
           </div>
           <div class="rules-tips">
-            <div>★ <strong>Military MOD plates</strong> (e.g. <code>KD 44 AA</code>) are <strong>Crown-exempt</strong> from civilian MOT/tax.</div>
-            <div>★ <strong>Crime beats paperwork:</strong> no MOT + terror alert or contraband = <strong>DETAIN</strong>, not DENY.</div>
-            <div>★ Today's duty date is <strong>14 NOV 2024</strong>.</div>
+            <div>★ <strong>MOD plates</strong> (e.g. <code>KD 44 AA</code>) are <strong>Crown-exempt</strong> from civilian MOT/tax.</div>
+            <div>★ <strong>Crime beats paperwork:</strong> no MOT + alert/contraband = <strong>DETAIN</strong>.</div>
+            <div>★ Today's duty date is <strong>14 NOV 2024</strong>. Watch for <strong>Gate Runners</strong>!</div>
           </div>
-          <button type="button" id="btn-close-rules" class="btn-restart font-mono">START GATE DUTY</button>
+          <div id="rules-start-row" class="mode-btn-row">
+            <button type="button" id="btn-start-campaign" class="btn-restart font-mono">CAMPAIGN (16)</button>
+            <button type="button" id="btn-start-endless" class="btn-endless font-mono">ENDLESS ∞</button>
+          </div>
+          <button type="button" id="btn-close-rules" class="btn-restart font-mono" hidden>RESUME DUTY</button>
         </div>
       </div>
     </div>
@@ -376,13 +417,19 @@
           <span id="endgame-title">SHIFT COMPLETE</span>
         </div>
         <div class="modal-body">
+          <div id="endgame-career-bar" class="career-summary-bar">
+            RANK: <strong>Pte</strong> (0 XP) • BEST: <strong>0</strong> PTS
+          </div>
           <p id="endgame-subtitle" class="endgame-subtitle"></p>
           <div class="endgame-stats">
             <div><span class="pnc-lbl">FINAL SCORE</span><strong id="endgame-score">0</strong></div>
-            <div><span class="pnc-lbl">VEHICLES CLEARED</span><strong id="endgame-cleared">0/16</strong></div>
+            <div><span class="pnc-lbl">VEHICLES</span><strong id="endgame-cleared">0/16</strong></div>
             <div><span class="pnc-lbl">STRIKES</span><strong id="endgame-strikes">0/3</strong></div>
           </div>
-          <button type="button" id="btn-restart-shift" class="btn-restart font-mono">START NEW SHIFT</button>
+          <div class="mode-btn-row">
+            <button type="button" id="btn-restart-shift" class="btn-restart font-mono">PLAY CAMPAIGN</button>
+            <button type="button" id="btn-restart-endless" class="btn-endless font-mono">ENDLESS ∞</button>
+          </div>
         </div>
       </div>
     </div>

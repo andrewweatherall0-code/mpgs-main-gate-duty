@@ -2259,6 +2259,452 @@ body.alert-state-red .alert-dot {
 }
 
 /* ==========================================================================
+   PREMIUM MOBILE EDITION: SWITCHBOARD, 3D FLIP CARDS, INTERROGATION, RUNNERS
+   ========================================================================== */
+
+/* Brushed gunmetal guardhouse switchboard footer */
+.tactile-action-bar {
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0px, rgba(255, 255, 255, 0.025) 1px, transparent 1px, transparent 4px),
+    linear-gradient(180deg, #1b222c 0%, #0d1218 100%);
+  border-top: 2px solid #2b3544;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.65);
+}
+
+.act-btn {
+  border-width: 1.5px;
+  padding-top: 6px;
+  box-shadow:
+    0 5px 14px rgba(0, 0, 0, 0.6),
+    inset 0 2px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.35);
+}
+
+.act-led {
+  position: absolute;
+  top: 4px;
+  left: 24%;
+  right: 24%;
+  height: 3.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 8px currentColor;
+}
+
+.act-admit .act-led { background: #86efac; color: #4ade80; }
+.act-deny .act-led { background: #fef08a; color: #facc15; }
+.act-detain .act-led { background: #fecaca; color: #ef4444; }
+
+.act-detain {
+  background:
+    repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0.16) 6px, transparent 6px, transparent 12px),
+    linear-gradient(180deg, #dc2626 0%, #7f1d1d 100%);
+}
+
+/* Rank Badge & Career Summary */
+.rank-badge {
+  color: #fde047;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.career-summary-bar {
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: rgba(234, 179, 8, 0.12);
+  border: 1px solid rgba(250, 204, 21, 0.4);
+  color: #fef08a;
+  font-size: 0.64rem;
+  text-align: center;
+}
+
+.mode-btn-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.btn-endless {
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid #38bdf8;
+  background: linear-gradient(180deg, #0284c7, #0c4a6e);
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.btn-endless:active,
+.btn-restart:active {
+  transform: scale(0.97);
+}
+
+/* Gate Runner Reflex Intercept Overlay */
+.runner-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  background: rgba(127, 29, 29, 0.34);
+  border: 3px solid #ef4444;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+  box-shadow: inset 0 0 42px rgba(239, 68, 68, 0.72);
+  animation: blink 0.35s infinite alternate;
+}
+
+.runner-label {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.82);
+  border: 1px solid #fca5a5;
+  color: #fef08a;
+  font-size: 0.82rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.btn-slam-blocker {
+  padding: 12px 18px;
+  border-radius: 10px;
+  border: 2px solid #facc15;
+  background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.75);
+  cursor: pointer;
+}
+
+.btn-slam-blocker:active {
+  transform: scale(0.94);
+}
+
+.runner-timer-track {
+  width: min(82%, 280px);
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  overflow: hidden;
+}
+
+.runner-timer-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #ef4444, #facc15);
+}
+
+/* Promotion Toast */
+.promo-toast {
+  position: absolute;
+  top: 42px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 26;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #78350f, #b45309, #78350f);
+  border: 1.5px solid #fde047;
+  color: #fef9c3;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  box-shadow: 0 0 22px rgba(250, 204, 21, 0.65);
+}
+
+/* Compact ASK / FLIP / UV Toolbar & Driver Comms Drawer */
+.chip-ask {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(12, 74, 110, 0.38);
+  color: #bae6fd;
+}
+
+.chip-ask[aria-pressed='true'] {
+  background: rgba(2, 132, 199, 0.72);
+  border-color: #7dd3fc;
+  color: #ffffff;
+}
+
+.chip-flip {
+  border-color: rgba(250, 204, 21, 0.5);
+  background: rgba(113, 63, 18, 0.35);
+  color: #fef08a;
+}
+
+.chip-flip[aria-pressed='true'] {
+  background: rgba(202, 138, 4, 0.72);
+  border-color: #fde047;
+  color: #090d12;
+}
+
+.driver-comms-drawer {
+  flex-shrink: 0;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: rgba(7, 13, 21, 0.94);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.comms-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.comms-q-btn {
+  flex: 1;
+  padding: 4px 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(15, 23, 42, 0.9);
+  color: #e0f2fe;
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.comms-q-btn:active,
+.comms-q-btn.asked {
+  background: rgba(14, 116, 144, 0.65);
+  border-color: #7dd3fc;
+}
+
+.comms-close-btn {
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  font-size: 0.7rem;
+  cursor: pointer;
+}
+
+.driver-quote-text {
+  font-family: var(--font-sans);
+  font-size: 0.68rem;
+  line-height: 1.32;
+  color: #f1f5f9;
+  font-style: italic;
+}
+
+.driver-lie-badge {
+  align-self: flex-start;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(185, 28, 28, 0.85);
+  border: 1px solid #fca5a5;
+  color: #fef08a;
+  font-size: 0.56rem;
+  font-weight: 800;
+}
+
+/* 3D Flip-Card Architecture */
+.uk-id-card {
+  overflow: visible;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  perspective: 900px;
+}
+
+.uk-card-inner {
+  position: relative;
+  width: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.uk-id-card.is-flipped .uk-card-inner {
+  transform: rotateY(180deg);
+}
+
+.uk-card-face {
+  position: relative;
+  width: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+}
+
+.mod90-card .uk-card-front {
+  background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+  border: 1px solid #94a3b8;
+}
+
+.dvla-card .uk-card-front {
+  background: linear-gradient(125deg, #fce7f3 0%, #e0f2fe 54%, #fce7f3 100%);
+  border: 1px solid #cbd5e1;
+}
+
+.visitor-pass-card .uk-card-front {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+}
+
+.uk-card-back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+  display: flex;
+  flex-direction: column;
+  background: #e2e8f0;
+  border: 1px solid #64748b;
+  color: #0f172a;
+}
+
+.card-back-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 10px;
+  background: #1e293b;
+  color: #f8fafc;
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.dvla-back-hdr { background: #1e3a8a; }
+.vp-back-hdr { background: #b45309; }
+
+.card-back-body {
+  flex: 1;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  font-size: 0.58rem;
+  line-height: 1.3;
+}
+
+.card-back-geneva {
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: rgba(30, 41, 59, 0.08);
+  border-left: 3px solid #334155;
+  font-size: 0.56rem;
+}
+
+.card-back-strip {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  color: #1e293b;
+}
+
+.card-mrz {
+  padding: 5px 7px;
+  border-radius: 4px;
+  background: #0f172a;
+  color: #e2e8f0;
+  font-size: 0.56rem;
+  letter-spacing: 0.09em;
+  line-height: 1.35;
+  overflow: hidden;
+}
+
+.mrz-error {
+  color: #fca5a5 !important;
+  background: #450a0a !important;
+  border: 1px dashed #ef4444;
+}
+
+.dvla-back {
+  background: linear-gradient(125deg, #e0f2fe 0%, #fce7f3 100%);
+}
+
+.dvla-cat-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.56rem;
+  margin: 4px 0;
+}
+
+.dvla-cat-table th,
+.dvla-cat-table td {
+  border: 1px solid rgba(30, 41, 59, 0.25);
+  padding: 3px 5px;
+  text-align: left;
+}
+
+.dvla-cat-table th {
+  background: rgba(30, 58, 138, 0.14);
+  font-weight: 800;
+}
+
+.dvla-back-foot {
+  padding: 4px 8px 6px;
+  font-size: 0.54rem;
+  color: #334155;
+}
+
+.vp-orders-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.58rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.vp-issue-stamp {
+  padding: 4px 6px;
+  border-radius: 4px;
+  border: 1.5px solid #047857;
+  color: #065f46;
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  text-align: center;
+}
+
+/* Visitor Pass Portrait Thumbnail */
+.vp-main-split {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 8px;
+  align-items: start;
+}
+
+.vp-photo-thumb {
+  width: 52px;
+  height: 64px;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid #94a3b8;
+}
+
+/* Ensure UV tint still applies neatly to card front inside flip container */
+.mod90-card.uv-active .uk-card-front,
+.dvla-card.uv-active .uk-card-front,
+.visitor-pass-card.uv-active .uk-card-front {
+  filter: hue-rotate(220deg) brightness(0.84) contrast(1.22);
+}
+
+.mod90-card.uv-active,
+.dvla-card.uv-active,
+.visitor-pass-card.uv-active {
+  filter: none;
+}
+
+/* ==========================================================================
    RESPONSIVE: SAMSUNG GALAXY FOLD COVER (<380px) & UNFOLDED INNER (>=680px)
    ========================================================================== */
 @media (max-width: 379px) {
