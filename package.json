@@ -1,0 +1,18 @@
+{
+  "name": "mpgs-main-gate-duty",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.180.0",
+    "postprocessing": "^6.34.1",
+    "howler": "^2.2.4"
+  },
+  "devDependencies": {
+    "vite": "^5.0.12"
+  }
+}

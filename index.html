@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f14">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>MPGS: Main Gate Duty — DATR Melton Mowbray</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2L4 7v9c0 7.2 5.1 13.7 12 15.5C22.9 29.7 28 23.2 28 16V7L16 2z' fill='%231e293b' stroke='%23eab308' stroke-width='2'/%3E%3Cpath d='M16 8v15M10 13l12 6M22 13l-12 6' stroke='%23f8fafc' stroke-width='1.8'/%3E%3C/svg%3E">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body class="alert-state-black">
+  <div id="app" class="tactical-viewport">
+
+    <!-- TOP 45%: 3D WebGL Gate Viewport + Tactical HUD Overlays -->
+    <section id="viewport-stage" class="viewport-stage" aria-label="DATR Main Gate 3D Viewport">
+      <div id="canvas-container"></div>
+
+      <!-- CCTV Monochromatic Overlay (visible only in C3 CCTV camera mode) -->
+      <div id="cctv-overlay" class="cctv-overlay" aria-hidden="true">
+        <div class="cctv-scanlines"></div>
+        <div class="cctv-hud-top font-mono">
+          <span class="cctv-rec"><i class="rec-dot"></i> REC • CAM-03 GATE MAST</span>
+          <span id="cctv-timestamp">14 NOV 2024 06:00:00</span>
+        </div>
+        <div class="cctv-crosshair"></div>
+      </div>
+
+      <!-- Detain / Lockdown Strobe Banner -->
+      <div id="detain-banner" class="detain-banner font-mono" aria-live="assertive" hidden>
+        <span>⚠ CRASH BLOCKER DEPLOYED — ARMED QRF EN ROUTE ⚠</span>
+      </div>
+
+      <!-- Top HUD Bar -->
+      <header class="hud-layer" role="banner">
+        <div class="hud-cluster hud-left">
+          <div class="tactical-pill" title="Simulated Duty Time & Weather">
+            <span class="pill-dot pulse-green"></span>
+            <span id="hud-clock" class="font-mono">06:00</span>
+            <span class="pill-sep">|</span>
+            <span id="hud-weather" class="pill-muted">RAIN</span>
+          </div>
+          <div class="tactical-pill score-pill" title="Duty Score & Strikes">
+            <span class="pill-label">PTS</span>
+            <span id="hud-score" class="font-mono">0000</span>
+            <span class="strike-pips" aria-label="Disciplinary Strikes">
+              <i id="strike-1" class="strike-pip"></i>
+              <i id="strike-2" class="strike-pip"></i>
+              <i id="strike-3" class="strike-pip"></i>
+              <i id="strike-4" class="strike-pip"></i>
+              <i id="strike-5" class="strike-pip"></i>
+            </span>
+          </div>
+        </div>
+
+        <div class="hud-cluster hud-center">
+          <div id="hud-alert-pill" class="tactical-pill alert-pill" title="Current BIKINI Security State">
+            <span class="alert-dot"></span>
+            <span id="hud-alert-state" class="font-mono">BIKINI BLACK</span>
+          </div>
+        </div>
+
+        <div class="hud-cluster hud-right">
+          <button type="button" id="btn-easy-toggle" class="tactical-pill hud-btn font-mono easy-on" aria-pressed="true" title="Toggle Easy Cadet Assist Mode">
+            <span>EASY: ON</span>
+          </button>
+          <button type="button" id="btn-diagnostics" class="tactical-pill hud-btn font-mono" title="Asset Diagnostics & CC0 Manifest">
+            <span id="diag-dot" class="pill-dot pulse-amber"></span>
+            <span id="diag-short">LOAD</span>
+          </button>
+          <button type="button" id="btn-audio-toggle" class="tactical-pill hud-btn btn-icon-only" aria-label="Toggle Audio Mute" aria-pressed="false" title="Audio On / Mute">
+            <svg id="icon-audio-on" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+            <svg id="icon-audio-off" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden>
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Bottom-of-Canvas Row: Scenario Counter + Camera Preset Selector -->
+      <div class="viewport-bottom-bar">
+        <div class="scenario-chip font-mono">
+          <span id="hud-date">14 NOV 2024</span>
+          <span class="pill-sep">•</span>
+          <span id="hud-queue">VEH 01/16</span>
+          <span id="hud-focus-badge" class="focus-badge" hidden>BREW FOCUS</span>
+        </div>
+
+        <nav class="camera-rig-controller" aria-label="Camera Presets">
+          <div class="segmented-control" role="radiogroup">
+            <button type="button" class="cam-tab font-mono active" data-cam="GATE" aria-pressed="true">
+              <span class="cam-index">C1</span> GATE
+            </button>
+            <button type="button" class="cam-tab font-mono" data-cam="BARRIER" aria-pressed="false">
+              <span class="cam-index">C2</span> BARRIER
+            </button>
+            <button type="button" class="cam-tab font-mono" data-cam="CCTV" aria-pressed="false">
+              <span class="cam-index">C3</span> CCTV
+            </button>
+          </div>
+        </nav>
+      </div>
+
+      <!-- Cpl Robertson Live Radio Toast -->
+      <div id="radio-toast" class="radio-toast" role="status" aria-live="polite">
+        <span class="radio-toast-tag font-mono">UHF CH-1 • CPL ROBERTSON</span>
+        <p id="radio-toast-text">Standing by at DATR Remount Barracks Main Gate...</p>
+      </div>
+
+      <!-- Loading Progress Overlay -->
+      <div id="loading-overlay" class="loading-overlay">
+        <div class="loading-box font-mono">
+          <div class="loading-title">DATR MELTON MOWBRAY — MAIN GATE</div>
+          <div class="loading-sub" id="loading-status">INITIALISING KTX2 / MESHOPT PIPELINE...</div>
+          <div class="loading-bar-track">
+            <div id="loading-bar-fill" class="loading-bar-fill"></div>
+          </div>
+          <div class="loading-meta" id="loading-meta">0 / 13 PACKETS</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MIDDLE 43%: Translucent Glassmorphic Inspection Console -->
+    <main class="inspection-deck" id="inspection-deck" aria-label="Tactical Inspection Console">
+      <nav class="deck-tabs" role="tablist" aria-label="Inspection Subsystems">
+        <button type="button" role="tab" aria-selected="true" data-tab="id" id="tab-id" class="deck-tab active">
+          <span class="tab-marker"></span>ID / PASS
+        </button>
+        <button type="button" role="tab" aria-selected="false" data-tab="anpr" id="tab-anpr" class="deck-tab">
+          <span class="tab-marker"></span>ANPR / PNC
+        </button>
+        <button type="button" role="tab" aria-selected="false" data-tab="boot" id="tab-boot" class="deck-tab">
+          <span class="tab-marker"></span>BOOT SEARCH
+        </button>
+        <button type="button" role="tab" aria-selected="false" data-tab="net" id="tab-net" class="deck-tab">
+          <span class="tab-marker"></span>UHF NET
+        </button>
+      </nav>
+
+      <!-- Easy Assist Live Checklist & Coach Hint Bar -->
+      <div id="assist-strip" class="assist-strip font-mono">
+        <div class="assist-pills">
+          <button type="button" class="assist-pill" id="assist-id" data-jump-tab="id">ID: …</button>
+          <button type="button" class="assist-pill" id="assist-anpr" data-jump-tab="anpr">ANPR: …</button>
+          <button type="button" class="assist-pill" id="assist-boot" data-jump-tab="boot">BOOT: TAP TO CHECK</button>
+        </div>
+        <div id="assist-hint" class="assist-hint">Wait for vehicle to stop, then check ID, ANPR &amp; Boot.</div>
+      </div>
+
+      <!-- TAB 1: ID / PASS -->
+      <section id="pane-id" role="tabpanel" aria-labelledby="tab-id" class="deck-pane active">
+        <div class="id-toolbar">
+          <div class="id-driver-summary">
+            <span id="id-driver-name" class="driver-name-line">Awaiting vehicle...</span>
+            <span id="id-driver-role" class="driver-role-line font-mono">—</span>
+          </div>
+          <button type="button" id="btn-uv-toggle" class="tool-chip font-mono" aria-pressed="false" title="Toggle Tactical UV Inspection Lamp">
+            UV LAMP: OFF
+          </button>
+        </div>
+        <div id="id-card-mount" class="id-card-stage">
+          <div class="empty-state font-mono">VEHICLE APPROACHING CHECKPOINT...</div>
+        </div>
+      </section>
+
+      <!-- TAB 2: ANPR / PNC (Panasonic Toughbook Terminal) -->
+      <section id="pane-anpr" role="tabpanel" aria-labelledby="tab-anpr" class="deck-pane" hidden>
+        <div class="toughbook-frame font-mono">
+          <div class="toughbook-header">
+            <span>PANASONIC TOUGHBOOK • PNC / ANPR LINK</span>
+            <span id="anpr-scan-badge" class="scan-badge">STANDBY</span>
+          </div>
+
+          <div class="anpr-plate-stage">
+            <div class="ocr-reticle" id="anpr-ocr-box">
+              <div class="uk-plate-badge">
+                <span class="uk-plate-blue">UK</span>
+                <span id="anpr-plate-text" class="uk-plate-chars">-- -- --</span>
+              </div>
+              <div class="ocr-scanline" id="anpr-scanline"></div>
+            </div>
+          </div>
+
+          <div id="anpr-bolo-banner" class="bolo-banner" hidden>
+            <strong>⚠ PNC / COUNTER-TERRORISM WATCHLIST ALERT</strong>
+            <span id="anpr-bolo-text"></span>
+          </div>
+
+          <div class="pnc-grid">
+            <div class="pnc-cell">
+              <span class="pnc-lbl">REGISTERED KEEPER</span>
+              <span id="pnc-keeper" class="pnc-val">—</span>
+            </div>
+            <div class="pnc-cell">
+              <span class="pnc-lbl">MAKE / MODEL</span>
+              <span id="pnc-vehicle" class="pnc-val">—</span>
+            </div>
+            <div class="pnc-cell">
+              <span class="pnc-lbl">COLOUR</span>
+              <span id="pnc-colour" class="pnc-val">—</span>
+            </div>
+            <div class="pnc-cell">
+              <span class="pnc-lbl">TAX / MOT</span>
+              <span id="pnc-tax-mot" class="pnc-val">—</span>
+            </div>
+            <div class="pnc-cell pnc-cell-wide">
+              <span class="pnc-lbl">PNC MARKERS &amp; GATE NOTES</span>
+              <span id="pnc-markers" class="pnc-val">—</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: BOOT SEARCH (Touch-Drag Tactical Torchlight + Quick Dog Sweep) -->
+      <section id="pane-boot" role="tabpanel" aria-labelledby="tab-boot" class="deck-pane" hidden>
+        <div class="boot-header-bar font-mono">
+          <span>SWEEP TORCH OR TAP QUICK SCAN</span>
+          <div class="boot-header-right">
+            <span id="boot-scan-count" class="boot-counter">0/4</span>
+            <button type="button" id="btn-quick-boot" class="btn-quick-boot font-mono">QUICK SCAN</button>
+          </div>
+        </div>
+
+        <div id="boot-torch-stage" class="boot-torch-stage">
+          <!-- Top-down cargo floor & interactive items -->
+          <div id="boot-cargo-layer" class="boot-cargo-layer"></div>
+          <!-- Pitch-black darkness mask + radial tactical flashlight cutout & dust motes -->
+          <canvas id="boot-torch-canvas" class="boot-torch-canvas"></canvas>
+        </div>
+
+        <div id="boot-item-readout" class="boot-item-readout font-mono">
+          Sweep your finger across the boot — items auto-reveal under your torch!
+        </div>
+      </section>
+
+      <!-- TAB 4: UHF NET & WHISTLING KETTLE BREW-UP -->
+      <section id="pane-net" role="tabpanel" aria-labelledby="tab-net" class="deck-pane" hidden>
+        <div class="uhf-layout">
+          <div class="kettle-widget">
+            <div class="kettle-top">
+              <div class="kettle-title-block">
+                <span class="kettle-title font-mono">GUARDROOM KETTLE • BREW UP</span>
+                <span id="kettle-status-text" class="kettle-sub">Boil &amp; pour in the green zone for +25 PTS</span>
+              </div>
+              <button type="button" id="btn-kettle" class="btn-kettle font-mono">BOIL KETTLE</button>
+            </div>
+            <div class="kettle-gauge-track">
+              <div class="kettle-sweet-zone" title="Sweet Spot"></div>
+              <div id="kettle-gauge-fill" class="kettle-gauge-fill"></div>
+            </div>
+          </div>
+
+          <div class="uhf-log-header font-mono">
+            <span>UHF NET LOG — DATR MAIN GATE</span>
+            <span id="uhf-mandate-tag">BIKINI BLACK</span>
+          </div>
+          <div id="uhf-log" class="uhf-log font-mono" aria-live="polite"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- BOTTOM 12%: Fixed Spring-Loaded Haptic Action Deck -->
+    <footer class="tactile-action-bar" role="toolbar" aria-label="Gate Clearance Actions">
+      <button type="button" id="btn-admit" class="act-btn act-admit">
+        <span class="act-glow" aria-hidden="true"></span>
+        <span class="act-text">ADMIT</span>
+        <span class="act-sub font-mono">ALL CLEAR</span>
+      </button>
+
+      <button type="button" id="btn-deny" class="act-btn act-deny">
+        <span class="act-glow" aria-hidden="true"></span>
+        <span class="act-text">DENY</span>
+        <span class="act-sub font-mono">EXPIRED / NO PASS</span>
+      </button>
+
+      <button type="button" id="btn-detain" class="act-btn act-detain">
+        <span class="act-glow" aria-hidden="true"></span>
+        <span class="act-text">DETAIN</span>
+        <span class="act-sub font-mono">CRIME / CONTRABAND</span>
+      </button>
+    </footer>
+
+    <!-- Verdict Feedback Toast -->
+    <div id="verdict-feedback" class="verdict-feedback font-mono" hidden></div>
+
+    <!-- Asset Diagnostics & CC0 Attribution Modal -->
+    <div id="diagnostics-modal" class="modal-backdrop" hidden>
+      <div class="modal-card font-mono">
+        <div class="modal-header">
+          <span>DATR ASSET DIAGNOSTICS &amp; CC0 LICENCE LOG</span>
+          <button type="button" id="btn-close-diag" class="modal-close" aria-label="Close">✕</button>
+        </div>
+        <div class="modal-body">
+          <div id="diag-summary" class="diag-summary"></div>
+          <ul id="diag-list" class="diag-list"></ul>
+          <p class="diag-note">
+            All 9 .glb meshes &amp; 10 Poly Haven PBR/HDRI maps are CC0-1.0 generic approximations
+            (utility_4x4 &amp; guard_camo_generic are non-specific placeholders; HDRI used for IBL only).
+            Audio synthesized procedurally via Web Audio API with Howler.js fallback hooks.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Shift Complete / Dismissal Modal -->
+    <div id="endgame-modal" class="modal-backdrop" hidden>
+      <div class="modal-card font-mono">
+        <div class="modal-header">
+          <span id="endgame-title">SHIFT COMPLETE</span>
+        </div>
+        <div class="modal-body">
+          <p id="endgame-subtitle" class="endgame-subtitle"></p>
+          <div class="endgame-stats">
+            <div><span class="pnc-lbl">FINAL SCORE</span><strong id="endgame-score">0</strong></div>
+            <div><span class="pnc-lbl">VEHICLES CLEARED</span><strong id="endgame-cleared">0/16</strong></div>
+            <div><span class="pnc-lbl">STRIKES</span><strong id="endgame-strikes">0/3</strong></div>
+          </div>
+          <button type="button" id="btn-restart-shift" class="btn-restart font-mono">START NEW SHIFT</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
